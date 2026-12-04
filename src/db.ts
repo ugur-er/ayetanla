@@ -243,8 +243,30 @@ export async function initUserSchema(db: SQLiteDatabase): Promise<void> {
       value TEXT NOT NULL
     );
   `);
+  await assertContentReady(db);
   await restorePendingUserData(db);
   await migrateFunctionWords(db);
+}
+
+/**
+ * İçerik veritabanının gerçekten yüklendiğini doğrular. Boş veya yarım kalmış
+ * bir kopya açıldığında anlaşılmaz SQL hataları yerine açık bir mesaj verir.
+ */
+async function assertContentReady(db: SQLiteDatabase): Promise<void> {
+  try {
+    const meta = await db.getFirstAsync<{ value: string }>(
+      "SELECT value FROM meta WHERE key = 'content_version'",
+    );
+    const lemmas = await db.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM lemmas');
+    if (!meta?.value || (lemmas?.n ?? 0) < 1) {
+      throw new Error('İçerik veritabanı eksik veya bozuk.');
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('İçerik veritabanı')) {
+      throw error;
+    }
+    throw new Error('İçerik veritabanı yüklenemedi. Sayfayı yenileyip tekrar deneyin.');
+  }
 }
 
 /**

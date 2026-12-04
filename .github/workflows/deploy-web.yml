@@ -32,11 +32,7 @@ jobs:
         run: npx expo export --platform web
 
       - name: Prepare GitHub Pages files
-        run: |
-          # SPA: bilinmeyen yollar index.html'e düşsün
-          cp dist/index.html dist/404.html
-          # Alt çizgiyle başlayan klasörler (_expo) Jekyll tarafından yok sayılmasın
-          touch dist/.nojekyll
+        run: node scripts/prepare-web.mjs dist
 
       - uses: actions/configure-pages@v5
         with:

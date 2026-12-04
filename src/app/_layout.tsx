@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SQLiteProvider, deleteDatabaseAsync } from 'expo-sqlite';
+import { SQLiteProvider, deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
@@ -12,6 +12,9 @@ import { SettingsProvider, useAppSettings } from '../context/settings';
 import { CONTENT_VERSION } from '../content-version';
 import { backupUserData } from '../content-update';
 
+const IS_WEB = Platform.OS === 'web';
+const CONTENT_MARKER = `${FileSystem.documentDirectory}content-version.txt`;
+
 function BootScreen() {
   return (
     <View style={styles.boot}>
@@ -19,7 +22,302 @@ function BootScreen() {
       <Text style={styles.bootTagline}>Okuyabildiğin âyetleri artık anla</Text>
       <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
       <Text style={styles.bootText}>Hazırlanıyor…</Text>
-      <Text style={styles.bootHint}>İlk açılışta içerik veritabanı kopyalanır (13 MB).</Text>
+      <Text style={styles.bootHint}>
+        {IS_WEB
+          ? 'İlk açılışta içerik indirilir (14 MB); yavaş bağlantıda birkaç dakika sürebilir.'
+          : 'İlk açılışta içerik veritabanı kopyalanır (14 MB).'}
+      </Text>
+    </View>
+  );
+}
+
+/** Web'de sayfayı güvenli biçimde yeniler. */
+function reloadPage() {
+  try {
+    (globalThis as { location?: { reload?: () => void } }).location?.reload?.();
+  } catch {
+    // tarayıcı dışında yok say
+  }
+}
+
+/** Web tarayıcısı gerekli API'leri sunuyor mu? */
+function isWebSupported(): boolean {
+  if (!IS_WEB) return true;
+  try {
+    const nav = globalThis.navigator as
+      | (Navigator & { storage?: { getDirectory?: unknown } })
+      | undefined;
+    return (
+      typeof globalThis.window !== 'undefined' &&
+      globalThis.window.isSecureContext !== false &&
+      typeof Worker !== 'undefined' &&
+      typeof WebAssembly !== 'undefined' &&
+      typeof nav?.storage?.getDirectory === 'function'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * OPFS senkron erişim kollarının bu tarayıcıda gerçekten çalıştığını ölçer.
+ * `navigator.storage.getDirectory` bulunsa bile bazı tarayıcılar/gizli modlar
+ * `createSyncAccessHandle` çağrısında başarısız olur. Bu ön kontrol sayesinde
+ * kullanıcıya yanıltıcı "başka sekme" mesajı yerine doğru mesaj gösterilir.
+ */
+function probeOpfsAccess(): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    if (typeof Worker === 'undefined') {
+      resolve(false);
+      return;
+    }
+    const source = `
+      self.onmessage = async () => {
+        try {
+          const root = await navigator.storage.getDirectory();
+          const handle = await root.getFileHandle('__suffa_probe__', { create: true });
+          const access = await handle.createSyncAccessHandle();
+          access.close();
+          await root.removeEntry('__suffa_probe__');
+          self.postMessage(true);
+        } catch (error) {
+          self.postMessage(false);
+        }
+      };
+    `;
+    let worker: Worker;
+    let url: string;
+    try {
+      url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
+      worker = new Worker(url);
+    } catch {
+      resolve(false);
+      return;
+    }
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      worker.terminate();
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // yok say
+      }
+      resolve(value);
+    };
+    timer = setTimeout(() => finish(false), 6_000);
+    worker.onmessage = (event) => finish(event.data === true);
+    worker.onerror = () => finish(false);
+    worker.postMessage('probe');
+  });
+}
+
+/** Tarayıcıdan kalıcı depolama izni ister (desteklemiyorsa sessizce geçer). */
+async function requestPersistentStorage(): Promise<void> {
+  try {
+    const storage = (globalThis.navigator as Navigator & {
+      storage?: { persist?: () => Promise<boolean> };
+    }).storage;
+    if (storage && typeof storage.persist === 'function') {
+      await storage.persist();
+    }
+  } catch {
+    // izin verilmezse sorun değil
+  }
+}
+
+/** Yerel platformda içerik sürüm işaretini okur. */
+async function readNativeMarker(): Promise<string | null> {
+  try {
+    return await FileSystem.readAsStringAsync(CONTENT_MARKER);
+  } catch {
+    return null;
+  }
+}
+
+/** Yerel platformda içerik sürüm işaretini yazar. */
+async function writeNativeMarker(version: string): Promise<void> {
+  try {
+    await FileSystem.writeAsStringAsync(CONTENT_MARKER, version);
+  } catch {
+    // işaret yazılamazsa sonraki açılışta yeniden denenir
+  }
+}
+
+/**
+ * Web'de içerik veritabanının hazır olup olmadığını veritabanının kendisinden
+ * okur. localStorage'a bağımlı değildir; yarım kalmış veya bozuk kopyaları
+ * tespit edip yeniden içe aktarılmasını sağlar.
+ *
+ * - ok: mevcut veritabanı kullanılabilir
+ * - reset: silinip yeniden içe aktarılmalı
+ * - error: gerçek bir başlatma hatası (veri silinmez)
+ */
+type WebContentState =
+  | { kind: 'ok' }
+  | { kind: 'reset' }
+  | { kind: 'error'; error: unknown };
+
+async function inspectWebContent(): Promise<WebContentState> {
+  let db: Awaited<ReturnType<typeof openDatabaseAsync>> | null = null;
+  try {
+    db = await openDatabaseAsync('suffa.db');
+    const meta = await db.getFirstAsync<{ value: string }>(
+      "SELECT value FROM meta WHERE key = 'content_version'",
+    );
+    if (!meta || meta.value !== CONTENT_VERSION) return { kind: 'reset' };
+    const lemmas = await db.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM lemmas');
+    return (lemmas?.n ?? 0) > 0 ? { kind: 'ok' } : { kind: 'reset' };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    // Yeni/boş veritabanında tablolar yoktur; bozuk kopyalar da silinip
+    // yeniden içe aktarılmalı.
+    if (/no such table|malformed|not a database|corrupt|disk image/i.test(message)) {
+      return { kind: 'reset' };
+    }
+    // Geçici bir hata olabilir; kullanıcı verisini silme.
+    return { kind: 'error', error };
+  } finally {
+    if (db) {
+      try {
+        await db.closeAsync();
+      } catch {
+        // zaten kapanmış olabilir
+      }
+    }
+  }
+}
+
+/** Veritabanının başka bir sekme tarafından kilitlendiğini gösteren hatalar. */
+const LOCK_HINT = 'Diğer sekmeleri kapatmanız yeterli; ilerlemeniz silinmez.';
+
+function isLockError(error: unknown): boolean {
+  const raw = error instanceof Error ? error.message : String(error);
+  return /NoModificationAllowed|Invalid platform file handle|Invalid VFS state|another tab|Access Handles cannot be created|another open Access Handle|database is locked|kilitli/i.test(
+    raw,
+  );
+}
+
+/** Kullanıcıya gösterilecek anlaşılır hata mesajı üretir. */
+function friendlyError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  if (/no such table/i.test(raw)) {
+    return 'İçerik veritabanı hazırlanamadı. Sayfayı yenileyip tekrar deneyin.';
+  }
+  if (isLockError(error)) {
+    return 'Uygulama başka bir sekmede açık olabilir. Diğer Suffa sekmelerini kapatıp bu sayfayı yenileyin; ilerlemeniz silinmez.';
+  }
+  if (/quota|storage.*full|out of memory|yeterli alan|disk/i.test(raw)) {
+    return 'Cihazda yeterli depolama alanı yok. Tarayıcı verilerini temizleyip tekrar deneyin.';
+  }
+  if (/navigator\.storage|not supported|secure context|güvenli bağlam|Worker/i.test(raw)) {
+    return 'Tarayıcınız yerel depolamayı desteklemiyor. Gizli/özel sekmede açmayın; güncel Chrome, Safari (16.4+) veya Firefox kullanın.';
+  }
+  if (
+    /fetch|network|Failed to load|dynamically imported module|wasm|indirilemedi|zaman aşımı|timeout/i.test(
+      raw,
+    )
+  ) {
+    return 'İçerik indirilemedi veya hazırlanamadı. İnternet bağlantınızı kontrol edip sayfayı yenileyin.';
+  }
+  return 'Beklenmeyen bir sorun oluştu. Sayfayı yenileyip tekrar deneyin.';
+}
+
+/** Uzun sürebilecek bir işlemi zaman aşımına bağlar. */
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+/**
+ * Web'de yerel veritabanını ve OPFS'te kalan artıkları temizler. Bozuk ya da
+ * yarım kalmış bir kopya silinemezse uygulama sonsuz hata döngüsüne girmesin
+ * diye tüm adımlar en iyi çaba (best-effort) ile yürütülür.
+ */
+async function resetWebDatabase(): Promise<void> {
+  try {
+    await deleteDatabaseAsync('suffa.db');
+  } catch {
+    // veritabanı yoksa veya kilitliyse sorun değil
+  }
+  try {
+    const storage = (globalThis.navigator as Navigator & {
+      storage?: { getDirectory?: () => Promise<FileSystemDirectoryHandle> };
+    }).storage;
+    const root = await storage?.getDirectory?.();
+    if (root) {
+      // Yalnızca bu uygulamanın OPFS klasörünü temizle; aynı origin'deki
+      // başka uygulamaların verilerine dokunma.
+      for (const name of ['expo-sqlite', '__suffa_probe__']) {
+        try {
+          await root.removeEntry(name, { recursive: true });
+        } catch {
+          // klasör yoksa veya kilitliyse yok say
+        }
+      }
+    }
+  } catch {
+    // OPFS erişilemiyorsa yok say
+  }
+}
+
+function FatalScreen({
+  message,
+  allowReset = true,
+  hint,
+}: {
+  message?: string;
+  allowReset?: boolean;
+  hint?: string;
+}) {
+  return (
+    <View style={styles.boot}>
+      <Text style={styles.errorTitle}>Açılış tamamlanamadı</Text>
+      <Text style={styles.errorBody}>
+        {message || 'Beklenmeyen bir sorun oluştu. Lütfen tekrar deneyin.'}
+      </Text>
+      {IS_WEB ? (
+        <>
+          <Pressable onPress={reloadPage} style={styles.retry}>
+            <Text style={styles.retryText}>Sayfayı yenile</Text>
+          </Pressable>
+          {allowReset ? (
+            <Pressable
+              onPress={async () => {
+                await withTimeout(resetWebDatabase(), 8_000, 'Sıfırlama zaman aşımı').catch(
+                  () => undefined,
+                );
+                reloadPage();
+              }}
+              style={styles.secondaryAction}
+            >
+              <Text style={styles.secondaryText}>Verileri sıfırla ve yenile</Text>
+            </Pressable>
+          ) : null}
+          {hint ? <Text style={styles.errorHint}>{hint}</Text> : null}
+          <Text style={styles.errorHint}>
+            Sorun sürerse tarayıcının gizli/özel sekmesini kapatıp normal sekmede açın.
+          </Text>
+        </>
+      ) : (
+        <Pressable onPress={reloadPage} style={styles.retry}>
+          <Text style={styles.retryText}>Tekrar dene</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -35,88 +333,116 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Bound
     return { error };
   }
 
+  componentDidCatch(error: Error) {
+    // Teşhis için ham hatayı konsola yaz; kullanıcıya dostça mesaj gösterilir.
+    console.error('Suffa başlatma hatası:', error);
+  }
+
   render() {
     if (this.state.error) {
       return (
-        <View style={styles.boot}>
-          <Text style={styles.errorTitle}>Bir sorun oluştu</Text>
-          <Text style={styles.errorBody}>{this.state.error.message}</Text>
-          <Pressable onPress={() => this.setState({ error: null })} style={styles.retry}>
-            <Text style={styles.retryText}>Tekrar dene</Text>
-          </Pressable>
-        </View>
+        <FatalScreen
+          message={friendlyError(this.state.error)}
+          allowReset={!isLockError(this.state.error)}
+          hint={isLockError(this.state.error) ? LOCK_HINT : undefined}
+        />
       );
     }
     return this.props.children;
   }
 }
 
-const CONTENT_MARKER = `${FileSystem.documentDirectory}content-version.txt`;
-const WEB_MARKER_KEY = 'suffa-content-version';
-const IS_WEB = Platform.OS === 'web';
-
-/** Sürüm işaretini platforma göre okur (web'de localStorage). */
-async function readContentMarker(): Promise<string | null> {
-  if (IS_WEB) {
-    try {
-      return globalThis.localStorage?.getItem(WEB_MARKER_KEY) ?? null;
-    } catch {
-      return null;
-    }
-  }
-  try {
-    return await FileSystem.readAsStringAsync(CONTENT_MARKER);
-  } catch {
-    return null;
-  }
-}
-
-/** Sürüm işaretini platforma göre yazar. */
-async function writeContentMarker(version: string): Promise<void> {
-  if (IS_WEB) {
-    try {
-      globalThis.localStorage?.setItem(WEB_MARKER_KEY, version);
-    } catch {
-      // depolama kapalıysa sessizce geç
-    }
-    return;
-  }
-  await FileSystem.writeAsStringAsync(CONTENT_MARKER, version);
-}
+type GateState = 'loading' | 'ready' | 'error';
 
 /**
  * Paketlenmiş içerik veritabanının sürümünü denetler. Sürüm değiştiyse eski
  * kopyayı siler; böylece yeni içerik ilk açılışta yeniden kopyalanır.
  */
 function ContentGate({ children }: { children: React.ReactNode }) {
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<GateState>('loading');
+  const [message, setMessage] = useState<string | undefined>(undefined);
+  const [allowReset, setAllowReset] = useState(true);
+  const [hint, setHint] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const installed = await readContentMarker();
-        if (installed !== CONTENT_VERSION) {
-          // eski veritabanı varsa kullanıcı ilerlemesini kurtarmayı dene
-          await backupUserData('suffa.db');
-          try {
-            await deleteDatabaseAsync('suffa.db');
-          } catch {
-            // veritabanı henüz yoksa sorun değil
+        if (!isWebSupported()) {
+          if (!cancelled) {
+            setMessage(
+              'Bu tarayıcı uygulamayı çalıştıramıyor. Güncel Chrome, Edge, Safari (16.4+) veya Firefox kullanın; gizli/özel sekmede açmayın.',
+            );
+            setAllowReset(false);
+            setState('error');
           }
-          await writeContentMarker(CONTENT_VERSION);
+          return;
         }
-      } catch {
-        // denetim başarısız olursa mevcut veritabanıyla devam et
+
+        if (IS_WEB) {
+          const opfsReady = await probeOpfsAccess();
+          if (!opfsReady) {
+            if (!cancelled) {
+              setMessage(
+                'Bu tarayıcı/cihaz yerel veritabanını açamıyor. Gizli/özel sekmede açmayın; güncel Chrome, Edge, Safari (16.4+) veya Firefox kullanın. Depolama alanınızın dolu olmadığından emin olun.',
+              );
+              setAllowReset(false);
+              setState('error');
+            }
+            return;
+          }
+          void requestPersistentStorage();
+
+          const inspection = await withTimeout(
+            inspectWebContent(),
+            30_000,
+            'İçerik veritabanı denetimi zaman aşımına uğradı.',
+          );
+          if (inspection.kind === 'error') {
+            throw inspection.error;
+          }
+          if (inspection.kind === 'reset') {
+            // Eski/bozuk kopyadan kullanıcı ilerlemesini kurtarmayı dene.
+            await backupUserData('suffa.db');
+            try {
+              await deleteDatabaseAsync('suffa.db');
+            } catch {
+              // veritabanı henüz yoksa sorun değil
+            }
+          }
+        } else {
+          const installed = await readNativeMarker();
+          if (installed !== CONTENT_VERSION) {
+            await backupUserData('suffa.db');
+            try {
+              await deleteDatabaseAsync('suffa.db');
+            } catch {
+              // veritabanı henüz yoksa sorun değil
+            }
+            await writeNativeMarker(CONTENT_VERSION);
+          }
+        }
+
+        if (!cancelled) setState('ready');
+      } catch (error) {
+        console.error('Suffa içerik denetimi hatası:', error);
+        if (!cancelled) {
+          const lock = isLockError(error);
+          setMessage(friendlyError(error));
+          setAllowReset(!lock);
+          setHint(lock ? LOCK_HINT : undefined);
+          setState('error');
+        }
       }
-      if (!cancelled) setReady(true);
     })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (!ready) return <BootScreen />;
+  if (state === 'error')
+    return <FatalScreen message={message} allowReset={allowReset} hint={hint} />;
+  if (state === 'loading') return <BootScreen />;
   return <>{children}</>;
 }
 
@@ -209,6 +535,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
   },
+  errorHint: {
+    marginTop: spacing.md,
+    fontSize: 11,
+    color: colors.textMuted,
+    textAlign: 'center',
+    opacity: 0.7,
+  },
   retry: {
     marginTop: spacing.lg,
     backgroundColor: colors.primary,
@@ -219,5 +552,15 @@ const styles = StyleSheet.create({
   retryText: {
     color: colors.white,
     fontWeight: '700',
+  },
+  secondaryAction: {
+    marginTop: spacing.sm,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.lg,
+  },
+  secondaryText: {
+    color: colors.primary,
+    fontWeight: '600',
+    fontSize: 12,
   },
 });

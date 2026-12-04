@@ -28,8 +28,21 @@ npx expo export --platform android
 `main` dalına yapılan her push, GitHub Actions ile web sürümünü derler ve GitHub Pages'e yayınlar (`.github/workflows/deploy-web.yml`).
 
 - Alt yol: `app.json` içindeki `experiments.baseUrl` = `/suffa`
-- SPA geri dönüşü: derlemede `dist/index.html` → `dist/404.html`
+- SPA geri dönüşü: `scripts/prepare-web.mjs` ile `dist/index.html` → `dist/404.html`
 - Jekyll kapalı: `dist/.nojekyll`
+- Eski önbellek koruması: yeni sürümde silinen JS parçaları için sayfa bir kez
+  önbelleği atlayarak yenilenir; JavaScript hiç yüklenemezse boş ekran yerine
+  "Suffa yüklenemedi" mesajı gösterilir.
+
+### Web sorun giderme
+
+- İlk açılışta 14 MB içerik indirilir; yavaş bağlantıda birkaç dakika sürebilir.
+- Uygulamayı aynı anda iki sekmede açmak veritabanını kilitler. Diğer Suffa
+  sekmelerini kapatıp sayfayı yenileyin.
+- Gizli/özel sekmede yerel depolama kısıtlıdır; normal sekmede açın.
+- Bozuk/yarım kalmış bir içerik kopyası algılanırsa uygulama veritabanını
+  otomatik olarak silip yeniden içe aktarır (kullanıcı ilerlemesi kurtarılmaya
+  çalışılır).
 
 ## Yapı
 
