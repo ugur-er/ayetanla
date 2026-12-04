@@ -1,0 +1,93 @@
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useI18n } from '../i18n';
+import { colors, radius, spacing } from '../theme';
+import { buildSession, type StudyItem } from '../db';
+import { useAppSettings } from '../context/settings';
+import { Loading } from '../components/ui';
+import { ReviewScreen } from '../screens/ReviewScreen';
+
+export default function ReviewRoute() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { t } = useI18n();
+  const { settings } = useAppSettings();
+  const [items, setItems] = useState<StudyItem[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    buildSession(db, settings).then((session) => {
+      if (alive) setItems(session);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db]);
+
+  if (!items) return <Loading label={t('loading_preparing')} />;
+
+  if (items.length === 0) {
+    return (
+      <View style={[styles.emptyWrap, { paddingTop: insets.top + spacing.xxl }]}>
+        <View style={styles.emptyIcon}>
+          <Ionicons name="checkmark" size={26} color={colors.primary} />
+        </View>
+        <Text style={styles.emptyTitle}>{t('no_cards_title')}</Text>
+        <Text style={styles.emptyBody}>{t('no_cards_body')}</Text>
+        <Text onPress={() => router.back()} style={styles.backLink}>
+          {t('back_home')}
+        </Text>
+      </View>
+    );
+  }
+
+  return <ReviewScreen items={items} settings={settings} onClose={() => router.back()} />;
+}
+
+const styles = StyleSheet.create({
+  emptyWrap: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  emptyBody: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  backLink: {
+    marginTop: spacing.xl,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primary,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    overflow: 'hidden',
+  },
+});

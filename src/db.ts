@@ -1,0 +1,2055 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type { Lang } from './i18n';
+import { restorePendingUserData } from './content-update';
+import {
+  computeStreak,
+  createStoredCard,
+  gradeCard,
+  isNewCard,
+  localDayKey,
+  type Grade,
+  type StoredCard,
+} from './srs';
+
+// ---------------------------------------------------------------- tipler
+
+export interface Settings {
+  lang: Lang;
+  dailyNew: number;
+  stage: number;
+  lastSurah: number;
+  lastAyah: number;
+  showGlosses: boolean;
+  /** İlk açılış tanıtımı tamamlandı mı? */
+  onboarded: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  lang: 'tr',
+  dailyNew: 10,
+  stage: 100,
+  lastSurah: 1,
+  lastAyah: 1,
+  showGlosses: false,
+  // Yalnızca ayarlar okunamazsa kullanılır: tanıtımı zorla açma.
+  onboarded: true,
+};
+
+export interface LemmaRow {
+  id: string;
+  rank: number;
+  arabic: string;
+  translit: string | null;
+  root: string | null;
+  category: string;
+  pos_tr: string | null;
+  pos_en: string | null;
+  occurrences: number;
+  coverage_pct: number;
+  meaning_tr: string | null;
+  meaning_en: string | null;
+  is_function: number;
+}
+
+export interface StudyItem {
+  lemma: LemmaRow;
+  card: StoredCard;
+  isNew: boolean;
+}
+
+export interface Stats {
+  introduced: number;
+  learned: number;
+  due: number;
+  newAvailable: number;
+  reviewedCoverage: number;
+  learnedCoverage: number;
+  streak: number;
+  todayReviews: number;
+  totalReviews: number;
+  /** Kademedeki edat/zamir dışı kelime sayısı (ilerleme paydası). */
+  stageTotal: number;
+  /** Ayrı edat/zamir yönteminde öğrenilen kelime sayısı. */
+  functionMastered: number;
+  /** Toplam edat/zamir sayısı. */
+  functionTotal: number;
+  /** Öğrenilen edat/zamirlerin metin kapsamı (kendi havuzuna göre). */
+  functionCoverage: number;
+}
+
+/** Günün pekiştirme turu türü. */
+export type BonusKind = 'context' | 'roots' | 'functions';
+
+/** Günün görevi: tekrar + yeni kelime + pekiştirme. */
+export interface DailyQuest {
+  day: string;
+  /** Gün başında sabitlenen hedefler. */
+  reviewTarget: number;
+  newTarget: number;
+  reviewDone: number;
+  newDone: number;
+  bonusDone: boolean;
+  /** O gün önerilen pekiştirme turu. */
+  bonus: BonusKind;
+  /** Tekrar ve yeni adımları bitti mi? */
+  coreDone: boolean;
+  /** Çekirdek + pekiştirme bitti mi? */
+  completed: boolean;
+  stage: number;
+  stageLearned: number;
+  stageTotal: number;
+}
+
+export interface SurahRow {
+  number: number;
+  name_arabic: string;
+  name_latin: string;
+  name_tr: string;
+  name_en: string;
+  verses_count: number;
+  revelation_place: string;
+  revelation_order: number;
+}
+
+export interface VerseRow {
+  key: string;
+  surah: number;
+  ayah: number;
+  text_uthmani: string;
+  meal_tr: string | null;
+  meal_en: string | null;
+}
+
+export interface WordRow {
+  id: number;
+  verse_key: string;
+  surah: number;
+  ayah: number;
+  position: number;
+  surface: string;
+  gloss_tr: string | null;
+  gloss_en: string | null;
+  translit: string | null;
+  lemma_id: string | null;
+  meaning_tr: string | null;
+  meaning_en: string | null;
+  root: string | null;
+  occurrences: number | null;
+  lemma_translit: string | null;
+  is_function: number | null;
+}
+
+export interface ExampleVerse {
+  verse_key: string;
+  position: number;
+  surface: string;
+  text_uthmani: string;
+  meal_tr: string | null;
+  meal_en: string | null;
+}
+
+export interface QuizQuestion {
+  lemma: LemmaRow;
+  options: string[];
+  answer: string;
+}
+
+export interface ContextQuestion {
+  lemma: LemmaRow;
+  verseKey: string;
+  surah: number;
+  ayah: number;
+  text: string;
+  mealTr: string | null;
+  mealEn: string | null;
+  position: number;
+  answer: string;
+  options: string[];
+}
+
+export interface ReverseContextQuestion {
+  lemma: LemmaRow;
+  verseKey: string;
+  surah: number;
+  ayah: number;
+  text: string;
+  position: number;
+  surface: string;
+  meal: string;
+  mealBefore: string;
+  mealAfter: string;
+  answer: string;
+  options: string[];
+}
+
+// ---------------------------------------------------------------- kurulum
+
+export async function initUserSchema(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS user_cards (
+      lemma_id TEXT PRIMARY KEY,
+      due TEXT NOT NULL,
+      stability REAL NOT NULL DEFAULT 0,
+      difficulty REAL NOT NULL DEFAULT 0,
+      scheduled_days REAL NOT NULL DEFAULT 0,
+      reps INTEGER NOT NULL DEFAULT 0,
+      lapses INTEGER NOT NULL DEFAULT 0,
+      learning_steps INTEGER NOT NULL DEFAULT 0,
+      state INTEGER NOT NULL DEFAULT 0,
+      last_review TEXT,
+      created_at TEXT NOT NULL,
+      created_day TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_cards_due ON user_cards(due);
+    CREATE INDEX IF NOT EXISTS idx_user_cards_day ON user_cards(created_day);
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lemma_id TEXT NOT NULL,
+      rating INTEGER NOT NULL,
+      reviewed_at TEXT NOT NULL,
+      day TEXT NOT NULL,
+      due TEXT NOT NULL,
+      state INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_reviews_day ON reviews(day);
+    CREATE TABLE IF NOT EXISTS user_learned (
+      lemma_id TEXT PRIMARY KEY,
+      learned_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_learned_at ON user_learned(learned_at);
+    CREATE TABLE IF NOT EXISTS user_missed (
+      lemma_id TEXT PRIMARY KEY,
+      missed_at TEXT NOT NULL,
+      miss_count INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_missed_at ON user_missed(missed_at);
+    CREATE TABLE IF NOT EXISTS user_function (
+      lemma_id TEXT PRIMARY KEY,
+      correct INTEGER NOT NULL DEFAULT 0,
+      seen INTEGER NOT NULL DEFAULT 0,
+      mastered INTEGER NOT NULL DEFAULT 0,
+      last_seen TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_function_mastered ON user_function(mastered);
+    CREATE TABLE IF NOT EXISTS user_quests (
+      day TEXT PRIMARY KEY,
+      review_target INTEGER NOT NULL DEFAULT 0,
+      new_target INTEGER NOT NULL DEFAULT 0,
+      bonus_done INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+  await restorePendingUserData(db);
+  await migrateFunctionWords(db);
+}
+
+/**
+ * Eski sürümde edat/zamirler normal kart akışındaydı. Yeni içerik
+ * veritabanında bunlar `is_function = 1` olarak işaretli; kartlarını ve
+ * "bilemediklerim" kayıtlarını temizleyip, "öğrendim" işaretlerini ayrı
+ * edat/zamir ilerlemesine taşır.
+ */
+async function migrateFunctionWords(db: SQLiteDatabase): Promise<void> {
+  try {
+    await db.execAsync(`
+      INSERT OR IGNORE INTO user_function(lemma_id, correct, seen, mastered, last_seen)
+        SELECT ul.lemma_id, 2, 2, 1, ul.learned_at
+          FROM user_learned ul
+          JOIN lemmas l ON l.id = ul.lemma_id
+         WHERE l.is_function = 1;
+      DELETE FROM user_cards
+       WHERE lemma_id IN (SELECT id FROM lemmas WHERE is_function = 1);
+      DELETE FROM user_missed
+       WHERE lemma_id IN (SELECT id FROM lemmas WHERE is_function = 1);
+      DELETE FROM user_learned
+       WHERE lemma_id IN (SELECT id FROM lemmas WHERE is_function = 1);
+    `);
+  } catch {
+    // eski içerik veritabanında is_function yoksa sessizce devam et
+  }
+}
+
+// ---------------------------------------------------------------- ayarlar
+
+function parseBool(value: string | undefined, fallback: boolean): boolean {
+  if (value === undefined) return fallback;
+  return value === '1' || value === 'true';
+}
+
+export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
+  const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const num = (key: keyof Settings, fallback: number) => {
+    const raw = map.get(key);
+    const n = raw === undefined ? NaN : Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const lang = map.get('lang');
+  return {
+    lang: lang === 'en' ? 'en' : 'tr',
+    dailyNew: num('dailyNew', DEFAULT_SETTINGS.dailyNew),
+    stage: num('stage', DEFAULT_SETTINGS.stage),
+    lastSurah: num('lastSurah', DEFAULT_SETTINGS.lastSurah),
+    lastAyah: num('lastAyah', DEFAULT_SETTINGS.lastAyah),
+    showGlosses: parseBool(map.get('showGlosses'), DEFAULT_SETTINGS.showGlosses),
+    // Hiç ayar satırı yoksa temiz kurulumdur: tanıtım gösterilir.
+    // Var olan kullanıcılar tanıtıma zorlanmaz.
+    onboarded: parseBool(map.get('onboarded'), rows.length > 0),
+  };
+}
+
+export async function saveSetting(db: SQLiteDatabase, key: string, value: string | number | boolean): Promise<void> {
+  const raw = typeof value === 'boolean' ? (value ? '1' : '0') : String(value);
+  await db.runAsync('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, raw);
+}
+
+// ---------------------------------------------------------------- kartlar
+
+const CARD_COLUMNS =
+  'lemma_id, due, stability, difficulty, scheduled_days, reps, lapses, learning_steps, state, last_review, created_at, created_day';
+
+async function insertCard(db: SQLiteDatabase, card: StoredCard): Promise<void> {
+  await db.runAsync(
+    `INSERT OR IGNORE INTO user_cards(${CARD_COLUMNS}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+    card.lemma_id,
+    card.due,
+    card.stability,
+    card.difficulty,
+    card.scheduled_days,
+    card.reps,
+    card.lapses,
+    card.learning_steps,
+    card.state,
+    card.last_review,
+    card.created_at,
+    card.created_day,
+  );
+}
+
+type SessionRow = LemmaRow & StoredCard;
+
+function toStudyItem(row: SessionRow): StudyItem {
+  const { lemma_id, due, stability, difficulty, scheduled_days, reps, lapses, learning_steps, state, last_review, created_at, created_day, ...lemma } = row;
+  const card: StoredCard = {
+    lemma_id,
+    due,
+    stability,
+    difficulty,
+    scheduled_days,
+    reps,
+    lapses,
+    learning_steps,
+    state,
+    last_review,
+    created_at,
+    created_day,
+  };
+  return { lemma, card, isNew: isNewCard(card) };
+}
+
+async function countCreatedToday(db: SQLiteDatabase, day: string): Promise<number> {
+  // Yalnızca bugün açılıp fiilen çalışılmış kartlar kotayı tüketir;
+  // okuma ekranından eklenen ama henüz çalışılmamış kartlar sayılmaz.
+  const row = await db.getFirstAsync<{ n: number }>(
+    'SELECT COUNT(*) AS n FROM user_cards WHERE created_day = ? AND reps > 0',
+    day,
+  );
+  return row?.n ?? 0;
+}
+
+/** Bir oturumda en fazla kaç vadesi gelmiş kart tekrar edilir. */
+export const REVIEW_LIMIT = 60;
+/** Bir günde en fazla kaç yeni kart açılır (ayar ne olursa olsun üst sınır). */
+export const NEW_LIMIT = 30;
+
+/**
+ * Günlük oturumu kurar: önce vadesi gelmiş kartlar, sonra günlük kotaya göre yeni lemmalar.
+ * Yeni lemmalar kademe sınırına (rank <= stage) ve frekansa göre seçilir.
+ */
+export async function buildSession(
+  db: SQLiteDatabase,
+  settings: Settings,
+  now: Date = new Date(),
+): Promise<StudyItem[]> {
+  const nowIso = now.toISOString();
+  const dueRows = await db.getAllAsync<SessionRow>(
+    `SELECT l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
+            l.occurrences, l.coverage_pct, l.meaning_tr, l.meaning_en, l.is_function,
+            c.lemma_id, c.due, c.stability, c.difficulty, c.scheduled_days,
+            c.reps, c.lapses, c.learning_steps, c.state, c.last_review, c.created_at, c.created_day
+       FROM user_cards c
+       JOIN lemmas l ON l.id = c.lemma_id
+      WHERE c.due <= ?
+        AND l.is_function = 0
+        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)
+      ORDER BY (c.state = 0) ASC, c.due ASC
+      LIMIT ${REVIEW_LIMIT}`,
+    nowIso,
+  );
+
+  const items: StudyItem[] = dueRows.map(toStudyItem);
+
+  const createdToday = await countCreatedToday(db, localDayKey(now));
+  const allowance = Math.max(0, Math.min(settings.dailyNew - createdToday, NEW_LIMIT));
+
+  if (allowance > 0) {
+    const newLemmas = await db.getAllAsync<LemmaRow>(
+      `SELECT l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
+              l.occurrences, l.coverage_pct, l.meaning_tr, l.meaning_en, l.is_function
+         FROM lemmas l
+         LEFT JOIN user_cards c ON c.lemma_id = l.id
+        WHERE c.lemma_id IS NULL AND l.rank <= ?
+          AND l.is_function = 0
+          AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)
+        ORDER BY l.rank ASC
+        LIMIT ?`,
+      settings.stage,
+      allowance,
+    );
+
+    for (const lemma of newLemmas) {
+      const card = createStoredCard(lemma.id, now);
+      await insertCard(db, card);
+      items.push({ lemma, card, isNew: true });
+    }
+  }
+
+  return items;
+}
+
+export async function applyGrade(db: SQLiteDatabase, card: StoredCard, rating: Grade, now: Date = new Date()): Promise<StoredCard> {
+  const result = gradeCard(card, rating, now);
+  const updated = result.card;
+  await db.runAsync(
+    `UPDATE user_cards
+        SET due = ?, stability = ?, difficulty = ?, scheduled_days = ?,
+            reps = ?, lapses = ?, learning_steps = ?, state = ?, last_review = ?
+      WHERE lemma_id = ?`,
+    updated.due,
+    updated.stability,
+    updated.difficulty,
+    updated.scheduled_days,
+    updated.reps,
+    updated.lapses,
+    updated.learning_steps,
+    updated.state,
+    updated.last_review,
+    updated.lemma_id,
+  );
+  await db.runAsync(
+    'INSERT INTO reviews(lemma_id, rating, reviewed_at, day, due, state) VALUES(?,?,?,?,?,?)',
+    updated.lemma_id,
+    rating,
+    now.toISOString(),
+    localDayKey(now),
+    updated.due,
+    updated.state,
+  );
+  return updated;
+}
+
+/** Okuma modunda bir kelimeyi kendi kartlarına ekler. Zaten varsa false döner. */
+export async function addCardIfMissing(db: SQLiteDatabase, lemmaId: string, now: Date = new Date()): Promise<boolean> {
+  const existing = await db.getFirstAsync<{ lemma_id: string }>('SELECT lemma_id FROM user_cards WHERE lemma_id = ?', lemmaId);
+  if (existing) return false;
+  await insertCard(db, createStoredCard(lemmaId, now));
+  return true;
+}
+
+export async function hasCard(db: SQLiteDatabase, lemmaId: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ lemma_id: string }>('SELECT lemma_id FROM user_cards WHERE lemma_id = ?', lemmaId);
+  return row != null;
+}
+
+export async function resetProgress(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(
+    'DELETE FROM reviews; DELETE FROM user_cards; DELETE FROM user_learned; DELETE FROM user_missed; DELETE FROM user_function;',
+  );
+}
+
+export async function getKnownLemmaIds(db: SQLiteDatabase): Promise<Set<string>> {
+  const rows = await db.getAllAsync<{ lemma_id: string }>('SELECT lemma_id FROM user_cards');
+  return new Set(rows.map((r) => r.lemma_id));
+}
+
+export interface CardRow {
+  lemma_id: string;
+  due: string;
+  state: number;
+  reps: number;
+  created_day: string;
+  arabic: string;
+  translit: string | null;
+  root: string | null;
+  category: string;
+  occurrences: number;
+  coverage_pct: number;
+  meaning_tr: string | null;
+  meaning_en: string | null;
+}
+
+/** Kullanıcının kart destesini (en son eklenen önce) getirir. */
+export async function getCards(db: SQLiteDatabase): Promise<CardRow[]> {
+  return db.getAllAsync<CardRow>(
+    `SELECT c.lemma_id, c.due, c.state, c.reps, c.created_day,
+            l.arabic, l.translit, l.root, l.category, l.occurrences, l.coverage_pct,
+            l.meaning_tr, l.meaning_en
+       FROM user_cards c
+       JOIN lemmas l ON l.id = c.lemma_id
+      WHERE l.is_function = 0
+        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)
+      ORDER BY c.created_day DESC, l.rank ASC`,
+  );
+}
+
+/** Kartı desteden çıkarır; tekrar geçmişi istatistiklerde kalır. */
+export async function removeCard(db: SQLiteDatabase, lemmaId: string): Promise<void> {
+  await db.runAsync('DELETE FROM user_cards WHERE lemma_id = ?', lemmaId);
+}
+
+// ------------------------------------------------------- öğrenilen kelimeler
+
+export interface LearnedRow {
+  lemma_id: string;
+  learned_at: string;
+  arabic: string;
+  translit: string | null;
+  root: string | null;
+  category: string;
+  occurrences: number;
+  coverage_pct: number;
+  meaning_tr: string | null;
+  meaning_en: string | null;
+}
+
+/**
+ * Kelimeyi "öğrendim" listesine taşır. Varsa kartı SRS kuyruğundan çıkarır;
+ * böylece quiz ve günlük tekrarda bir daha sorulmaz.
+ */
+export async function markLearned(db: SQLiteDatabase, lemmaId: string, now: Date = new Date()): Promise<void> {
+  await db.runAsync(
+    'INSERT OR IGNORE INTO user_learned(lemma_id, learned_at) VALUES(?, ?)',
+    lemmaId,
+    now.toISOString(),
+  );
+  await db.runAsync('DELETE FROM user_cards WHERE lemma_id = ?', lemmaId);
+  await db.runAsync('DELETE FROM user_missed WHERE lemma_id = ?', lemmaId);
+}
+
+/** Kelimeyi öğrenilenler listesinden çıkarır; kademe havuzuna geri döner. */
+export async function unmarkLearned(db: SQLiteDatabase, lemmaId: string): Promise<void> {
+  await db.runAsync('DELETE FROM user_learned WHERE lemma_id = ?', lemmaId);
+}
+
+export async function isLearned(db: SQLiteDatabase, lemmaId: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ lemma_id: string }>('SELECT lemma_id FROM user_learned WHERE lemma_id = ?', lemmaId);
+  return row != null;
+}
+
+/** Öğrenilen kelimeleri (en son işaretlenen önce) getirir. */
+export async function getLearned(db: SQLiteDatabase): Promise<LearnedRow[]> {
+  return db.getAllAsync<LearnedRow>(
+    `SELECT ul.lemma_id, ul.learned_at,
+            l.arabic, l.translit, l.root, l.category, l.occurrences, l.coverage_pct,
+            l.meaning_tr, l.meaning_en
+       FROM user_learned ul
+       JOIN lemmas l ON l.id = ul.lemma_id
+      ORDER BY ul.learned_at DESC, l.rank ASC`,
+  );
+}
+
+export async function getLearnedIds(db: SQLiteDatabase): Promise<Set<string>> {
+  const rows = await db.getAllAsync<{ lemma_id: string }>('SELECT lemma_id FROM user_learned');
+  return new Set(rows.map((r) => r.lemma_id));
+}
+
+// ------------------------------------------------------- bilemediklerim
+
+export interface MissedRow {
+  lemma_id: string;
+  missed_at: string;
+  miss_count: number;
+  arabic: string;
+  translit: string | null;
+  root: string | null;
+  category: string;
+  occurrences: number;
+  coverage_pct: number;
+  meaning_tr: string | null;
+  meaning_en: string | null;
+}
+
+/**
+ * Quiz'de ikinci turda da bilemeyen kelimeleri listeye ekler.
+ * Kelime daha önce listedeyse tarih güncellenir ve sayacı artar.
+ */
+export async function addMissed(
+  db: SQLiteDatabase,
+  lemmaIds: string[],
+  now: Date = new Date(),
+): Promise<void> {
+  const stamp = now.toISOString();
+  for (const lemmaId of lemmaIds) {
+    await db.runAsync(
+      `INSERT INTO user_missed(lemma_id, missed_at, miss_count) VALUES(?, ?, 1)
+       ON CONFLICT(lemma_id) DO UPDATE SET missed_at = excluded.missed_at,
+                                          miss_count = user_missed.miss_count + 1`,
+      lemmaId,
+      stamp,
+    );
+  }
+}
+
+/** Bilemediklerim listesini (en son bileme önce) getirir. */
+export async function getMissed(db: SQLiteDatabase): Promise<MissedRow[]> {
+  return db.getAllAsync<MissedRow>(
+    `SELECT um.lemma_id, um.missed_at, um.miss_count,
+            l.arabic, l.translit, l.root, l.category, l.occurrences, l.coverage_pct,
+            l.meaning_tr, l.meaning_en
+       FROM user_missed um
+       JOIN lemmas l ON l.id = um.lemma_id
+      ORDER BY um.missed_at DESC, l.rank ASC`,
+  );
+}
+
+export async function removeMissed(db: SQLiteDatabase, lemmaId: string): Promise<void> {
+  await db.runAsync('DELETE FROM user_missed WHERE lemma_id = ?', lemmaId);
+}
+
+/** Bir kademede kaç kelime öğrenildiğini döndürür (meydan okuma yüzdeleri). */
+export async function getTierProgress(
+  db: SQLiteDatabase,
+  tier: number,
+): Promise<{ tier: number; learned: number; total: number }> {
+  const row = await db.getFirstAsync<{ learned: number; total: number }>(
+    `SELECT (SELECT COUNT(*) FROM lemmas WHERE rank <= ? AND is_function = 0) AS total,
+            (SELECT COUNT(*) FROM user_learned ul JOIN lemmas l ON l.id = ul.lemma_id
+              WHERE l.rank <= ? AND l.is_function = 0) AS learned`,
+    tier,
+    tier,
+  );
+  return { tier, learned: row?.learned ?? 0, total: row?.total ?? 0 };
+}
+
+// ---------------------------------------------------------------- istatistik
+
+export async function getStats(
+  db: SQLiteDatabase,
+  dailyNew: number,
+  stage: number,
+  now: Date = new Date(),
+): Promise<Stats> {
+  const nowIso = now.toISOString();
+  const today = localDayKey(now);
+  const counts = await db.getFirstAsync<{ introduced: number; learned: number }>(
+    `SELECT COUNT(*) AS introduced,
+            (SELECT COUNT(*) FROM user_learned ul
+               JOIN lemmas l ON l.id = ul.lemma_id
+              WHERE l.is_function = 0) AS learned
+       FROM user_cards c
+       JOIN lemmas l ON l.id = c.lemma_id
+      WHERE l.is_function = 0
+        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)`,
+  );
+  const due = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM user_cards c
+       JOIN lemmas l ON l.id = c.lemma_id
+      WHERE c.due <= ?
+        AND l.is_function = 0
+        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)`,
+    nowIso,
+  );
+  const coverage = await db.getFirstAsync<{
+    reviewed: number;
+    learned: number;
+    contentTotal: number;
+    functionLearned: number;
+    functionTotal: number;
+  }>(
+    `SELECT
+       COALESCE((SELECT SUM(l.coverage_pct)
+                   FROM lemmas l JOIN user_cards c ON c.lemma_id = l.id
+                  WHERE l.is_function = 0 AND c.reps > 0), 0) AS reviewed,
+       COALESCE((SELECT SUM(l.coverage_pct)
+                   FROM lemmas l JOIN user_learned ul ON ul.lemma_id = l.id
+                  WHERE l.is_function = 0), 0) AS learned,
+       COALESCE((SELECT SUM(coverage_pct) FROM lemmas WHERE is_function = 0), 0) AS contentTotal,
+       COALESCE((SELECT SUM(l.coverage_pct)
+                   FROM lemmas l JOIN user_function uf ON uf.lemma_id = l.id
+                  WHERE l.is_function = 1 AND uf.mastered = 1), 0) AS functionLearned,
+       COALESCE((SELECT SUM(coverage_pct) FROM lemmas WHERE is_function = 1), 0) AS functionTotal`,
+  );
+  const stageRow = await db.getFirstAsync<{ n: number }>(
+    'SELECT COUNT(*) AS n FROM lemmas WHERE rank <= ? AND is_function = 0',
+    stage,
+  );
+  const functionRow = await db.getFirstAsync<{ total: number; mastered: number }>(
+    `SELECT (SELECT COUNT(*) FROM lemmas WHERE is_function = 1) AS total,
+            (SELECT COUNT(*) FROM user_function uf JOIN lemmas l ON l.id = uf.lemma_id
+              WHERE l.is_function = 1 AND uf.mastered = 1) AS mastered`,
+  );
+  const days = await db.getAllAsync<{ day: string }>('SELECT DISTINCT day FROM reviews ORDER BY day DESC LIMIT 400');
+  const todayRow = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM reviews r JOIN lemmas l ON l.id = r.lemma_id
+      WHERE r.day = ? AND l.is_function = 0`,
+    today,
+  );
+  const totalRow = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM reviews r JOIN lemmas l ON l.id = r.lemma_id WHERE l.is_function = 0`,
+  );
+  const createdRow = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
+      WHERE c.created_day = ? AND l.is_function = 0 AND c.reps > 0`,
+    today,
+  );
+  const remainingRow = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n
+       FROM lemmas l
+       LEFT JOIN user_cards c ON c.lemma_id = l.id
+      WHERE l.rank <= ? AND l.is_function = 0 AND c.lemma_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)`,
+    stage,
+  );
+  const newAllowance = Math.max(0, dailyNew - (createdRow?.n ?? 0));
+
+  const contentTotal = coverage?.contentTotal ?? 0;
+  const functionTotal = coverage?.functionTotal ?? 0;
+  const normalize = (value: number, total: number) => (total > 0 ? (100 * value) / total : 0);
+
+  return {
+    introduced: counts?.introduced ?? 0,
+    learned: counts?.learned ?? 0,
+    due: due?.n ?? 0,
+    newAvailable: Math.min(newAllowance, remainingRow?.n ?? 0),
+    reviewedCoverage: normalize(coverage?.reviewed ?? 0, contentTotal),
+    learnedCoverage: normalize(coverage?.learned ?? 0, contentTotal),
+    streak: computeStreak(days.map((d) => d.day), now),
+    todayReviews: todayRow?.n ?? 0,
+    totalReviews: totalRow?.n ?? 0,
+    stageTotal: stageRow?.n ?? 0,
+    functionMastered: functionRow?.mastered ?? 0,
+    functionTotal: functionRow?.total ?? 0,
+    functionCoverage: normalize(coverage?.functionLearned ?? 0, functionTotal),
+  };
+}
+
+// ---------------------------------------------------------------- günün görevi
+
+type QuestRow = {
+  day: string;
+  review_target: number;
+  new_target: number;
+  bonus_done: number;
+};
+
+const BONUS_KINDS: BonusKind[] = ['context', 'roots', 'functions'];
+
+/** Gün anahtarından sabit bir pekiştirme türü seçer (aynı gün aynı tur). */
+function bonusKindFor(day: string): BonusKind {
+  let sum = 0;
+  for (let i = 0; i < day.length; i += 1) sum += day.charCodeAt(i);
+  return BONUS_KINDS[sum % BONUS_KINDS.length];
+}
+
+/**
+ * Günün görevini döndürür. Hedefler gün içinde küçülmez; hedefin altında
+ * kalınmışsa (ör. kota gün ortasında kullanılmışsa) yukarı doğru onarılır.
+ */
+export async function getDailyQuest(
+  db: SQLiteDatabase,
+  settings: Settings,
+  now: Date = new Date(),
+): Promise<DailyQuest> {
+  const day = localDayKey(now);
+  const stats = await getStats(db, settings.dailyNew, settings.stage, now);
+
+  const row = await db.getFirstAsync<QuestRow>(
+    'SELECT day, review_target, new_target, bonus_done FROM user_quests WHERE day = ?',
+    day,
+  );
+  const reviewedRow = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM reviews r
+       JOIN lemmas l ON l.id = r.lemma_id
+      WHERE r.day = ? AND l.is_function = 0`,
+    day,
+  );
+  const createdRow = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM user_cards c
+       JOIN lemmas l ON l.id = c.lemma_id
+      WHERE c.created_day = ? AND l.is_function = 0 AND c.reps > 0`,
+    day,
+  );
+  const tier = await getTierProgress(db, settings.stage);
+
+  const reviewDone = reviewedRow?.n ?? 0;
+  const newDone = createdRow?.n ?? 0;
+
+  // Hedefler gün içinde küçülmesin. Gün ilk kez açıldığında kotanın bir
+  // kısmı çoktan kullanılmış olabilir; o yüzden hedef "kalan" değil,
+  // "günün toplam hedefi" olarak hesaplanır.
+  const desiredReview = Math.min(REVIEW_LIMIT, stats.due + reviewDone);
+  const desiredNew = Math.min(NEW_LIMIT, settings.dailyNew, stats.newAvailable + newDone);
+
+  const storedReview = row?.review_target ?? 0;
+  const storedNew = row?.new_target ?? 0;
+  const reviewTarget = Math.max(storedReview, desiredReview);
+  const newTarget = Math.max(storedNew, desiredNew);
+
+  if (row && (reviewTarget !== storedReview || newTarget !== storedNew)) {
+    await db.runAsync(
+      'UPDATE user_quests SET review_target = ?, new_target = ? WHERE day = ?',
+      reviewTarget,
+      newTarget,
+      day,
+    );
+  } else if (!row) {
+    await db.runAsync(
+      'INSERT OR IGNORE INTO user_quests(day, review_target, new_target) VALUES(?, ?, ?)',
+      day,
+      reviewTarget,
+      newTarget,
+    );
+  }
+
+  const bonusDone = (row?.bonus_done ?? 0) === 1;
+  const coreDone = reviewDone >= reviewTarget && newDone >= newTarget;
+
+  return {
+    day,
+    reviewTarget,
+    newTarget,
+    reviewDone,
+    newDone,
+    bonusDone,
+    bonus: bonusKindFor(day),
+    coreDone,
+    completed: coreDone && bonusDone,
+    stage: tier.tier,
+    stageLearned: tier.learned,
+    stageTotal: tier.total,
+  };
+}
+
+/** Pekiştirme turu özetine ulaşıldığında çağrılır. */
+export async function markQuestBonus(db: SQLiteDatabase, now: Date = new Date()): Promise<void> {
+  const day = localDayKey(now);
+  await db.runAsync('INSERT OR IGNORE INTO user_quests(day) VALUES(?)', day);
+  await db.runAsync('UPDATE user_quests SET bonus_done = 1 WHERE day = ?', day);
+}
+
+// ---------------------------------------------------------------- içerik
+
+const LEMMA_COLUMNS =
+  'id, rank, arabic, translit, root, category, pos_tr, pos_en, occurrences, coverage_pct, meaning_tr, meaning_en, is_function';
+
+export async function getLemma(db: SQLiteDatabase, id: string): Promise<LemmaRow | null> {
+  return db.getFirstAsync<LemmaRow>(`SELECT ${LEMMA_COLUMNS} FROM lemmas WHERE id = ?`, id);
+}
+
+const SEEN_LEMMA = `NOT EXISTS (SELECT 1 FROM user_cards c WHERE c.lemma_id = l.id)
+  AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)
+  AND NOT EXISTS (SELECT 1 FROM user_missed um WHERE um.lemma_id = l.id)`;
+
+const NOT_LEARNED_LEMMA = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
+
+/** Gün içinde aynı kelimenin seçilmesi için gün sayısına göre deterministik seçim. */
+async function pickLemma(
+  db: SQLiteDatabase,
+  condition: string,
+  maxRank: number,
+  dayOffset: number,
+): Promise<LemmaRow | null> {
+  const count = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM lemmas l
+      WHERE l.rank <= ? AND l.is_function = 0 AND ${condition}`,
+    maxRank,
+  );
+  const total = count?.n ?? 0;
+  if (total === 0) return null;
+  const offset = ((dayOffset % total) + total) % total;
+  return db.getFirstAsync<LemmaRow>(
+    `SELECT ${LEMMA_COLUMNS} FROM lemmas l
+      WHERE l.rank <= ? AND l.is_function = 0 AND ${condition}
+      ORDER BY l.rank ASC LIMIT 1 OFFSET ?`,
+    maxRank,
+    offset,
+  );
+}
+
+/**
+ * Günün kelimesi önce hiç görülmemiş (kart/öğrenilen/bilemediklerim dışında)
+ * bir lemmadan seçilir. Kademedeki tüm kelimeler görüldüyse öğrenilmemiş
+ * olanlardan, o da yoksa kademedeki herhangi bir kelimeden seçilir.
+ */
+export async function getWordOfDay(db: SQLiteDatabase, stage: number, now: Date = new Date()): Promise<LemmaRow | null> {
+  const span = Math.max(10, Math.min(stage, 300));
+  const start = new Date(now.getFullYear(), 0, 0);
+  const dayOffset = Math.floor((now.getTime() - start.getTime()) / 86400000);
+
+  const unseen = await pickLemma(db, SEEN_LEMMA, span, dayOffset);
+  if (unseen) return unseen;
+
+  const notLearned = await pickLemma(db, NOT_LEARNED_LEMMA, span, dayOffset);
+  if (notLearned) return notLearned;
+
+  return pickLemma(db, '1 = 1', span, dayOffset);
+}
+
+export async function getSurahs(db: SQLiteDatabase): Promise<SurahRow[]> {
+  return db.getAllAsync<SurahRow>(
+    'SELECT number, name_arabic, name_latin, name_tr, name_en, verses_count, revelation_place, revelation_order FROM surahs ORDER BY number ASC',
+  );
+}
+
+export async function getVerses(db: SQLiteDatabase, surah: number): Promise<VerseRow[]> {
+  return db.getAllAsync<VerseRow>(
+    'SELECT key, surah, ayah, text_uthmani, meal_tr, meal_en FROM verses WHERE surah = ? ORDER BY ayah ASC',
+    surah,
+  );
+}
+
+export async function getWordsOfVerse(db: SQLiteDatabase, verseKey: string): Promise<WordRow[]> {
+  return db.getAllAsync<WordRow>(
+    `SELECT w.id, w.verse_key, w.surah, w.ayah, w.position, w.surface, w.gloss_tr, w.gloss_en,
+            w.translit, w.lemma_id, l.meaning_tr, l.meaning_en, l.root,
+            l.occurrences, l.translit AS lemma_translit, l.is_function
+       FROM words w
+       LEFT JOIN lemmas l ON l.id = w.lemma_id
+      WHERE w.verse_key = ?
+      ORDER BY w.position ASC`,
+    verseKey,
+  );
+}
+
+/** Bir sûrenin tüm kelimelerini tek sorguda getirir (okuma modu). */
+export async function getWordsOfSurah(db: SQLiteDatabase, surah: number): Promise<WordRow[]> {
+  return db.getAllAsync<WordRow>(
+    `SELECT w.id, w.verse_key, w.surah, w.ayah, w.position, w.surface, w.gloss_tr, w.gloss_en,
+            w.translit, w.lemma_id, l.meaning_tr, l.meaning_en, l.root,
+            l.occurrences, l.translit AS lemma_translit, l.is_function
+       FROM words w
+       LEFT JOIN lemmas l ON l.id = w.lemma_id
+      WHERE w.surah = ?
+      ORDER BY w.ayah ASC, w.position ASC`,
+    surah,
+  );
+}
+
+export async function getExampleVerse(db: SQLiteDatabase, lemmaId: string): Promise<ExampleVerse | null> {
+  return db.getFirstAsync<ExampleVerse>(
+    `SELECT w.verse_key, w.position, w.surface, v.text_uthmani, v.meal_tr, v.meal_en
+       FROM words w JOIN verses v ON v.key = w.verse_key
+      WHERE w.lemma_id = ?
+      ORDER BY w.surah ASC, w.ayah ASC, w.position ASC
+      LIMIT 1`,
+    lemmaId,
+  );
+}
+
+// ---------------------------------------------------------------- quiz
+
+function pick<T>(arr: T[], n: number): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, n);
+}
+
+function meaningOf(lemma: LemmaRow, lang: Lang): string {
+  const primary = lang === 'tr' ? lemma.meaning_tr : lemma.meaning_en;
+  const secondary = lang === 'tr' ? lemma.meaning_en : lemma.meaning_tr;
+  return (primary || secondary || '').trim();
+}
+
+/**
+ * Quiz sorularını üretir.
+ * - Normal mod: önce tekrar edilmiş kartlar; havuz küçükse kademedeki kelimeler.
+ *   "Öğrendim" işaretli kelimeler her iki havuzdan da çıkarılır.
+ * - Meydan okuma (`challengeTier`): o kademedeki tüm kelimeler sorulabilir
+ *   (öğrenilenler dâhil), amaç seviyeyi ölçmek.
+ */
+export async function buildQuiz(
+  db: SQLiteDatabase,
+  lang: Lang,
+  stage: number,
+  count = 10,
+  challengeTier: number | null = null,
+): Promise<QuizQuestion[]> {
+  const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
+  let pool: LemmaRow[];
+
+  if (challengeTier != null) {
+    pool = await db.getAllAsync<LemmaRow>(
+      `SELECT ${LEMMA_COLUMNS} FROM lemmas l
+        WHERE l.rank <= ? AND l.is_function = 0
+        ORDER BY RANDOM() LIMIT 200`,
+      challengeTier,
+    );
+  } else {
+    const learnedPool = await db.getAllAsync<LemmaRow>(
+      `SELECT ${LEMMA_COLUMNS} FROM lemmas l
+        WHERE l.id IN (SELECT lemma_id FROM user_cards WHERE reps > 0)
+          AND l.rank <= ? AND l.is_function = 0 AND ${notLearned}
+        ORDER BY RANDOM() LIMIT 120`,
+      stage,
+    );
+    pool = learnedPool.length >= count + 4
+      ? learnedPool
+      : await db.getAllAsync<LemmaRow>(
+          `SELECT ${LEMMA_COLUMNS} FROM lemmas l
+            WHERE l.rank <= ? AND l.is_function = 0 AND ${notLearned}
+            ORDER BY RANDOM() LIMIT 160`,
+          Math.max(stage, 100),
+        );
+  }
+
+  const seen = new Set<string>();
+  const questions: QuizQuestion[] = [];
+
+  for (const lemma of pool) {
+    if (questions.length >= count) break;
+    const answer = meaningOf(lemma, lang);
+    if (!answer || seen.has(answer)) continue;
+    seen.add(answer);
+
+    const distractors: string[] = [];
+    for (const other of pick(pool, pool.length)) {
+      if (distractors.length >= 3) break;
+      if (other.id === lemma.id) continue;
+      const meaning = meaningOf(other, lang);
+      if (!meaning || meaning === answer) continue;
+      if (distractors.some((d) => d.toLowerCase() === meaning.toLowerCase())) continue;
+      distractors.push(meaning);
+    }
+    if (distractors.length < 3) continue;
+
+    const options = pick([answer, ...distractors], 4);
+    questions.push({ lemma, options, answer });
+  }
+
+  return questions;
+}
+
+// ---------------------------------------------------------------- bağlam
+
+interface ContextRow extends LemmaRow {
+  verse_key: string;
+  w_surah: number;
+  w_ayah: number;
+  position: number;
+  surface: string;
+  word_count: number;
+  text_uthmani: string;
+  meal_tr: string | null;
+  meal_en: string | null;
+}
+
+/**
+ * Bağlam (cloze) soruları üretir.
+ * - Önce en az bir kez tekrar edilmiş kartlardan, sonra kademedeki kelimelerden hedef seçilir.
+ * - Hedef kelime, gerçek bir ayet içinde boşluk bırakılarak sorulur.
+ * - Seçenekler aynı ayetteki kelimelerden, yetmezse kademedeki diğer kelimelerden gelir.
+ * - Öğrenilen kelimeler sorulmaz.
+ */
+export async function buildContextQuestions(
+  db: SQLiteDatabase,
+  lang: Lang,
+  stage: number,
+  count = 10,
+): Promise<ContextQuestion[]> {
+  const maxRank = Math.max(stage, 100);
+  const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
+  const select = `SELECT l.*, w.verse_key AS verse_key, w.surah AS w_surah, w.ayah AS w_ayah,
+                         w.position AS position, w.surface AS surface,
+                         (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
+                         v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en`;
+  const from = `FROM lemmas l
+                  JOIN words w ON w.lemma_id = l.id
+                  JOIN verses v ON v.key = w.verse_key
+                 WHERE l.category IN ('noun', 'verb')
+                   AND l.is_function = 0
+                   AND l.rank <= ?
+                   AND length(l.arabic) > 2
+                   AND ${notLearned}
+                   AND length(w.surface) > 1
+                   AND (SELECT COUNT(*) FROM words w2 WHERE w2.verse_key = w.verse_key) BETWEEN 4 AND 24`;
+
+  const reviewed = await db.getAllAsync<ContextRow>(
+    `${select} ${from}
+       AND l.id IN (SELECT lemma_id FROM user_cards WHERE reps > 0)
+     ORDER BY RANDOM() LIMIT 80`,
+    maxRank,
+  );
+  const general = await db.getAllAsync<ContextRow>(
+    `${select} ${from} ORDER BY RANDOM() LIMIT 160`,
+    maxRank,
+  );
+
+  const questions: ContextQuestion[] = [];
+  const used = new Set<string>();
+  const usedVerses = new Set<string>();
+  let fallbackSurfaces: string[] | null = null;
+
+  for (const row of [...reviewed, ...general]) {
+    if (questions.length >= count) break;
+    if (used.has(row.id) || usedVerses.has(row.verse_key)) continue;
+    const meaning = meaningOf(row, lang);
+    if (!meaning) continue;
+    if (!clozeSplit(row.text_uthmani, row.position, row.word_count)) continue;
+
+    const distractors: string[] = [];
+    const addDistractor = (surface: string) => {
+      const value = surface.trim();
+      if (!value || value === row.surface) return;
+      if (distractors.some((d) => d === value)) return;
+      if (distractors.length < 3) distractors.push(value);
+    };
+
+    const verseWords = await db.getAllAsync<{ surface: string }>(
+      `SELECT DISTINCT surface FROM words
+        WHERE verse_key = ? AND length(surface) > 1
+        ORDER BY RANDOM() LIMIT 12`,
+      row.verse_key,
+    );
+    for (const word of verseWords) addDistractor(word.surface);
+
+    if (distractors.length < 3) {
+      if (fallbackSurfaces == null) {
+        const rows = await db.getAllAsync<{ surface: string }>(
+          `SELECT DISTINCT w.surface AS surface
+             FROM words w JOIN lemmas l ON l.id = w.lemma_id
+            WHERE l.rank <= ? AND length(w.surface) > 1
+            ORDER BY RANDOM() LIMIT 60`,
+          maxRank,
+        );
+        fallbackSurfaces = rows.map((r) => r.surface);
+      }
+      for (const surface of fallbackSurfaces) addDistractor(surface);
+    }
+
+    if (distractors.length < 3) continue;
+
+    used.add(row.id);
+    usedVerses.add(row.verse_key);
+    questions.push({
+      lemma: row,
+      verseKey: row.verse_key,
+      surah: row.w_surah,
+      ayah: row.w_ayah,
+      text: row.text_uthmani,
+      mealTr: row.meal_tr,
+      mealEn: row.meal_en,
+      position: row.position,
+      answer: row.surface,
+      options: pick([row.surface, ...distractors], 4),
+    });
+  }
+
+  return questions;
+}
+
+/**
+ * Ayet metnini, verilen kelime konumunda boşluk bırakacak şekilde ikiye böler.
+ * Durak işaretleri (tek karakterli semboller) kelime sayılmaz; böylece
+ * `words.position` ile âyet metnindeki sıra eşleşir.
+ */
+export function clozeSplit(
+  text: string,
+  position: number,
+  wordCount?: number,
+): { before: string; after: string; word: string } | null {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const totalWords = tokens.reduce((total, token) => (token.length > 1 ? total + 1 : total), 0);
+  if (wordCount != null && totalWords !== wordCount) return null;
+  let wordIndex = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (tokens[i].length <= 1) continue;
+    wordIndex += 1;
+    if (wordIndex === position) {
+      return {
+        before: tokens.slice(0, i).join(' '),
+        after: tokens.slice(i + 1).join(' '),
+        word: tokens[i],
+      };
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- ters bağlam
+
+interface ReverseRow extends LemmaRow {
+  verse_key: string;
+  w_surah: number;
+  w_ayah: number;
+  position: number;
+  surface: string;
+  word_count: number;
+  text_uthmani: string;
+  meal_tr: string | null;
+  meal_en: string | null;
+}
+
+const MEAL_STOPWORDS = new Set([
+  'bir', 've', 'bu', 'su', 'şu', 'o', 'da', 'de', 'ki', 'ne', 'en', 'daha', 'çok',
+  'olan', 'her', 'ama', 'fakat', 'ancak', 'onlar', 'biz', 'siz', 'ben', 'sen',
+  'var', 'yok', 'mi', 'mı', 'mu', 'mü', 'için', 'ile', 'gibi', 'kadar', 'sonra',
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'that',
+  'this', 'those', 'these', 'he', 'she', 'it', 'they', 'we', 'you', 'i', 'is',
+  'are', 'was', 'were', 'be', 'by', 'as', 'at', 'from', 'but', 'not', 'no', 'so',
+  'if', 'then', 'than', 'their', 'his', 'her', 'its', 'our', 'your', 'my', 'me',
+  'him', 'them', 'us', 'who', 'which', 'what', 'when', 'where', 'how', 'all',
+]);
+
+function lowerForMatch(value: string, lang: Lang): string {
+  if (lang === 'tr') return value.replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();
+  return value.toLowerCase();
+}
+
+function isMealWordChar(ch: string): boolean {
+  return /[0-9A-Za-zÇĞİÖŞÜçğıöşüÀ-ÖØ-öø-ÿĀ-ž'’]/.test(ch);
+}
+
+/**
+ * Meal içinde kelimenin/ifadenin geçtiği yeri bulur. Sadece tam kelime
+ * sınırlarında eşleşir; böylece "Allah" ifadesi "Allah'a" içinde yanlışlıkla
+ * boşaltılmaz.
+ */
+export function findMealBlank(
+  meal: string,
+  phrase: string,
+  lang: Lang,
+  preferredRatio?: number,
+): { start: number; end: number; text: string } | null {
+  const clean = phrase.trim();
+  if (clean.length < 3) return null;
+  if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(clean)) return null;
+  if (MEAL_STOPWORDS.has(lowerForMatch(clean, 'tr')) || MEAL_STOPWORDS.has(lowerForMatch(clean, 'en'))) {
+    return null;
+  }
+
+  const hay = lowerForMatch(meal, lang);
+  const needle = lowerForMatch(clean, lang);
+  let from = 0;
+  let best: { start: number; end: number; text: string } | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  while (from <= hay.length - needle.length) {
+    const index = hay.indexOf(needle, from);
+    if (index < 0) break;
+    const before = index > 0 ? meal[index - 1] : '';
+    const after = index + clean.length < meal.length ? meal[index + clean.length] : '';
+    if ((!before || !isMealWordChar(before)) && (!after || !isMealWordChar(after))) {
+      if (preferredRatio == null) {
+        return {
+          start: index,
+          end: index + clean.length,
+          text: meal.slice(index, index + clean.length),
+        };
+      }
+      const ratio = index / Math.max(1, meal.length);
+      const distance = Math.abs(ratio - preferredRatio);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = {
+          start: index,
+          end: index + clean.length,
+          text: meal.slice(index, index + clean.length),
+        };
+      }
+    }
+    from = index + 1;
+  }
+  return best;
+}
+
+/**
+ * Ters bağlam soruları: Arapça kelime/ayet görünür, mealde o kelimenin
+ * Türkçe (veya İngilizce) karşılığı boş bırakılır. Seçenekler hedef dildeki
+ * karşılıklardan oluşur.
+ */
+export async function buildReverseContextQuestions(
+  db: SQLiteDatabase,
+  lang: Lang,
+  stage: number,
+  count = 10,
+): Promise<ReverseContextQuestion[]> {
+  const maxRank = Math.max(stage, 100);
+  const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
+  const select = `SELECT l.*, w.verse_key AS verse_key, w.surah AS w_surah, w.ayah AS w_ayah,
+                         w.position AS position, w.surface AS surface,
+                         (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
+                         v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en`;
+  const from = `FROM lemmas l
+                  JOIN words w ON w.lemma_id = l.id
+                  JOIN verses v ON v.key = w.verse_key
+                 WHERE l.category IN ('noun', 'verb')
+                   AND l.is_function = 0
+                   AND l.rank <= ?
+                   AND length(l.arabic) > 2
+                   AND ${notLearned}
+                   AND length(w.surface) > 1
+                   AND (SELECT COUNT(*) FROM words w2 WHERE w2.verse_key = w.verse_key) BETWEEN 4 AND 24
+                   AND (v.meal_tr IS NOT NULL OR v.meal_en IS NOT NULL)`;
+
+  const reviewed = await db.getAllAsync<ReverseRow>(
+    `${select} ${from}
+       AND l.id IN (SELECT lemma_id FROM user_cards WHERE reps > 0)
+     ORDER BY RANDOM() LIMIT 80`,
+    maxRank,
+  );
+  const general = await db.getAllAsync<ReverseRow>(
+    `${select} ${from} ORDER BY RANDOM() LIMIT 160`,
+    maxRank,
+  );
+  const rows = [...reviewed, ...general];
+
+  const questions: ReverseContextQuestion[] = [];
+  const used = new Set<string>();
+  const usedVerses = new Set<string>();
+
+  for (const row of rows) {
+    if (questions.length >= count) break;
+    if (used.has(row.id) || usedVerses.has(row.verse_key)) continue;
+    if (!clozeSplit(row.text_uthmani, row.position, row.word_count)) continue;
+
+    const meal = lang === 'tr' ? row.meal_tr : row.meal_en;
+    if (!meal) continue;
+    const meaning = meaningOf(row, lang);
+    // Arapça kelimenin ayet içindeki konumu, mealdeki boşluğun yerini tahmin
+    // etmek için kullanılır; böylece aynı kelime mealde birkaç kez geçse de
+    // hedefe en yakın geçiş boşaltılır.
+    const ratio = (row.position - 1) / Math.max(1, row.word_count - 1);
+    const blank = meaning ? findMealBlank(meal, meaning, lang, ratio) : null;
+    if (!blank) continue;
+
+    const answer = blank.text.trim();
+    if (answer.length < 3) continue;
+    const answerKey = lowerForMatch(answer, lang);
+    const distractors: string[] = [];
+    const addDistractor = (candidate: string | null | undefined) => {
+      const value = (candidate ?? '').trim();
+      if (value.length < 2 || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(value)) return;
+      const key = lowerForMatch(value, lang);
+      if (key === answerKey) return;
+      if (key.includes(answerKey) || answerKey.includes(key)) return;
+      if (distractors.some((d) => lowerForMatch(d, lang) === key)) return;
+      if (distractors.length < 3) distractors.push(value);
+    };
+
+    const meaningColumn = lang === 'tr' ? 'meaning_tr' : 'meaning_en';
+    const verseMeanings = await db.getAllAsync<{ value: string | null }>(
+      `SELECT DISTINCT l2.${meaningColumn} AS value
+         FROM words w2 JOIN lemmas l2 ON l2.id = w2.lemma_id
+        WHERE w2.verse_key = ? AND l2.${meaningColumn} IS NOT NULL`,
+      row.verse_key,
+    );
+    for (const word of verseMeanings) addDistractor(word.value);
+
+    if (distractors.length < 3) {
+      for (const other of rows) {
+        addDistractor(meaningOf(other, lang));
+        if (distractors.length >= 3) break;
+      }
+    }
+    if (distractors.length < 3) continue;
+
+    used.add(row.id);
+    usedVerses.add(row.verse_key);
+    questions.push({
+      lemma: row,
+      verseKey: row.verse_key,
+      surah: row.w_surah,
+      ayah: row.w_ayah,
+      text: row.text_uthmani,
+      position: row.position,
+      surface: row.surface,
+      meal,
+      mealBefore: meal.slice(0, blank.start),
+      mealAfter: meal.slice(blank.end),
+      answer,
+      options: pick([answer, ...distractors], 4),
+    });
+  }
+
+  return questions;
+}
+
+// ---------------------------------------------------------------- kök ailesi
+
+export type RootQuestionKind = 'core' | 'word';
+
+export interface RootFamilyMember {
+  arabic: string;
+  translit: string | null;
+  meaning_tr: string | null;
+  meaning_en: string | null;
+  rank: number;
+}
+
+export interface RootVerse {
+  key: string;
+  surah: number;
+  ayah: number;
+  text: string;
+  meal: string;
+}
+
+export interface RootQuestion {
+  kind: RootQuestionKind;
+  /** 'core' için kökün temsilcisi, 'word' için sorulan kelime. */
+  lemma: LemmaRow;
+  root: string;
+  /** Kökün çekirdek anlamı (her iki soru tipinde de gösterilir). */
+  core: string;
+  familyCount: number;
+  family: RootFamilyMember[];
+  /** 'core': anlamlar; 'word': Arapça kelimeler. */
+  options: string[];
+  answer: string;
+  verse: RootVerse | null;
+}
+
+/** Anlam olarak kullanılabilir mi? (bozuk/kısa gloss'ları eler) */
+function usableMeaning(value: string): boolean {
+  const clean = value.trim();
+  if (clean.length < 3) return false;
+  return /[A-Za-zÇĞİÖŞÜçğıöşü]/.test(clean);
+}
+
+/** Şık olarak kullanılabilecek anlam: tek anlamlı ve kısa olmalı. */
+function optionMeaningOk(value: string): boolean {
+  if (!usableMeaning(value)) return false;
+  if (value.trim().length > 48) return false;
+  return !/[,;:()[\]/0-9]/.test(value);
+}
+
+function normalizeMeaning(value: string, lang: Lang): string {
+  return (lang === 'tr' ? lowerForMatch(value, 'tr') : value.toLowerCase())
+    .replace(/[^A-Za-zÇĞİÖŞÜçğıöşü\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * İki anlam birbirini ele veriyor mu? Aynı/İç içe anlamlar ve "sakınmak" /
+ * "sakınan" gibi aynı gövdeden türeyen şıklar birlikte kullanılmaz.
+ */
+function meaningsOverlap(a: string, b: string, lang: Lang): boolean {
+  const x = normalizeMeaning(a, lang);
+  const y = normalizeMeaning(b, lang);
+  if (!x || !y) return true;
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  let shared = 0;
+  const limit = Math.min(x.length, y.length);
+  while (shared < limit && x[shared] === y[shared]) shared += 1;
+  return shared >= 4;
+}
+
+/**
+ * Kökün çekirdek anlamını seçer: mümkünse sık geçen bir fiil, yoksa en sık
+ * geçen aile üyesi. Çekirdek anlam, kökün geri kalanını tahmin etmeye yarar.
+ */
+function pickRootCore(
+  family: LemmaRow[],
+  lang: Lang,
+): { source: LemmaRow; core: string } | null {
+  const usable = family.filter((member) => optionMeaningOk(meaningOf(member, lang)));
+  if (usable.length === 0) return null;
+
+  const maxOccurrences = usable.reduce((max, member) => Math.max(max, member.occurrences), 0);
+  const verbs = usable.filter(
+    (member) => member.category === 'verb' && member.occurrences >= maxOccurrences * 0.25,
+  );
+  const pool = verbs.length > 0 ? verbs : usable;
+  const source = pool.reduce((best, member) => {
+    if (member.occurrences > best.occurrences) return member;
+    if (member.occurrences === best.occurrences && member.rank < best.rank) return member;
+    return best;
+  });
+
+  const core = meaningOf(source, lang).trim();
+  return optionMeaningOk(core) ? { source, core } : null;
+}
+
+function toFamilyMember(member: LemmaRow): RootFamilyMember {
+  return {
+    arabic: member.arabic,
+    translit: member.translit,
+    meaning_tr: member.meaning_tr,
+    meaning_en: member.meaning_en,
+    rank: member.rank,
+  };
+}
+
+/** Cevap sonrası aile haritası: sık geçen üyeler önce, odak kelime her zaman dâhil. */
+function familyPreview(family: LemmaRow[], focus: LemmaRow, limit = 6): RootFamilyMember[] {
+  const sorted = [...family].sort(
+    (a, b) => b.occurrences - a.occurrences || a.rank - b.rank,
+  );
+  const list = sorted.slice(0, limit);
+  if (!list.some((member) => member.id === focus.id)) {
+    list[list.length - 1] = focus;
+  }
+  return list.map(toFamilyMember);
+}
+
+/**
+ * "Anlamdan kelimeye" sorusu: anlamı verilir, aynı kökten doğru kelime istenir.
+ * Şıkların hepsi aynı kökten olduğu için harf eşleştirme işe yaramaz; kalıbı
+ * bilmek gerekir. Aynı anlamı taşıyan ikinci bir aile üyesi varsa soru atlanır.
+ */
+function buildWordQuestion(
+  family: LemmaRow[],
+  targets: LemmaRow[],
+  lang: Lang,
+): { target: LemmaRow; options: string[] } | null {
+  const clean = family.filter(
+    (member) => member.occurrences >= 3 && optionMeaningOk(meaningOf(member, lang)),
+  );
+
+  for (const target of pick(targets, targets.length)) {
+    const meaning = meaningOf(target, lang);
+    const ambiguous = clean.some(
+      (member) =>
+        member.id !== target.id &&
+        meaningsOverlap(meaning, meaningOf(member, lang), lang),
+    );
+    if (ambiguous) continue;
+
+    const siblings = Array.from(
+      new Set(family.filter((member) => member.id !== target.id).map((member) => member.arabic)),
+    ).filter((arabic) => arabic !== target.arabic);
+    if (siblings.length < 2) continue;
+
+    const chosen = pick(siblings, 3);
+    return {
+      target,
+      options: pick([target.arabic, ...chosen], chosen.length + 1),
+    };
+  }
+
+  return null;
+}
+
+async function rootVerse(
+  db: SQLiteDatabase,
+  lemmaId: string,
+  lang: Lang,
+): Promise<RootVerse | null> {
+  const rows = await db.getAllAsync<{
+    verse_key: string;
+    surah: number;
+    ayah: number;
+    text_uthmani: string;
+    meal_tr: string | null;
+    meal_en: string | null;
+    word_count: number;
+  }>(
+    `SELECT w.verse_key AS verse_key, w.surah AS surah, w.ayah AS ayah,
+            v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en,
+            (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count
+       FROM words w
+       JOIN verses v ON v.key = w.verse_key
+      WHERE w.lemma_id = ?
+      ORDER BY RANDOM() LIMIT 8`,
+    lemmaId,
+  );
+  for (const row of rows) {
+    if (row.word_count < 4 || row.word_count > 22) continue;
+    const meal = ((lang === 'tr' ? row.meal_tr : row.meal_en) || '').trim();
+    if (!meal) continue;
+    return {
+      key: row.verse_key,
+      surah: row.surah,
+      ayah: row.ayah,
+      text: row.text_uthmani,
+      meal,
+    };
+  }
+  return null;
+}
+
+/**
+ * Kök soruları üretir. İki tip karışık gelir:
+ *  - `core`: kök + aile kelimeleri verilir, kökün çekirdek anlamı sorulur.
+ *    Şıklar farklı köklerden gelir; böylece tek doğru cevap olur.
+ *  - `word`: bir anlam verilir, o anlamdaki aile kelimesi sorulur. Şıkların
+ *    hepsi aynı kökten olduğu için harf eşleştirme işe yaramaz.
+ * Öğrendiklerim listesindeki kelimeler hedef olarak sorulmaz.
+ */
+export async function buildRootQuestions(
+  db: SQLiteDatabase,
+  lang: Lang,
+  stage: number,
+  count = 10,
+): Promise<RootQuestion[]> {
+  const maxRank = Math.max(stage, 100);
+  const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
+  const from = `FROM lemmas l
+                 WHERE l.category IN ('noun', 'verb')
+                   AND l.is_function = 0
+                   AND l.root IS NOT NULL
+                   AND TRIM(l.root) <> ''
+                   AND l.rank <= ?
+                   AND length(l.arabic) > 2
+                   AND l.meaning_tr IS NOT NULL
+                   AND length(TRIM(l.meaning_tr)) >= 3
+                   AND ${notLearned}`;
+
+  const reviewed = await db.getAllAsync<LemmaRow>(
+    `SELECT l.* ${from}
+       AND l.id IN (SELECT lemma_id FROM user_cards WHERE reps > 0)
+     ORDER BY RANDOM() LIMIT 60`,
+    maxRank,
+  );
+  const general = await db.getAllAsync<LemmaRow>(
+    `SELECT l.* ${from} ORDER BY RANDOM() LIMIT 160`,
+    maxRank,
+  );
+
+  const pool: LemmaRow[] = [];
+  const poolIds = new Set<string>();
+  for (const row of [...reviewed, ...general]) {
+    if (poolIds.has(row.id)) continue;
+    poolIds.add(row.id);
+    pool.push(row);
+  }
+
+  // "core" sorularında çeldirici olacak çekirdek anlamlar: kademedeki kökler.
+  const stageRows = await db.getAllAsync<LemmaRow>(
+    `SELECT l.* FROM lemmas l
+      WHERE l.rank <= ?
+        AND l.is_function = 0
+        AND l.category IN ('noun', 'verb')
+        AND l.root IS NOT NULL
+        AND TRIM(l.root) <> ''
+        AND l.meaning_tr IS NOT NULL`,
+    maxRank,
+  );
+  const stageByRoot = new Map<string, LemmaRow[]>();
+  for (const row of stageRows) {
+    const root = row.root ?? '';
+    if (!root) continue;
+    const list = stageByRoot.get(root);
+    if (list) list.push(row);
+    else stageByRoot.set(root, [row]);
+  }
+  const corePool: { root: string; core: string; category: string }[] = [];
+  for (const [root, members] of stageByRoot) {
+    const picked = pickRootCore(members, lang);
+    if (picked) corePool.push({ root, core: picked.core, category: picked.source.category });
+  }
+
+  const questions: RootQuestion[] = [];
+  const usedRoots = new Set<string>();
+  const familyCache = new Map<string, (LemmaRow & { learned: number })[]>();
+
+  for (const row of pool) {
+    if (questions.length >= count) break;
+    const root = row.root ?? '';
+    if (!root || usedRoots.has(root)) continue;
+
+    let family = familyCache.get(root);
+    if (!family) {
+      family = await db.getAllAsync<LemmaRow & { learned: number }>(
+        `SELECT l.*,
+                EXISTS(SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id) AS learned
+           FROM lemmas l
+          WHERE l.root = ?
+            AND l.category IN ('noun', 'verb')
+            AND l.is_function = 0
+          ORDER BY rank`,
+        root,
+      );
+      familyCache.set(root, family);
+    }
+    if (family.length < 2) continue;
+
+    const coreInfo = pickRootCore(family, lang);
+    if (!coreInfo) continue;
+
+    const makeCore = async (): Promise<RootQuestion | null> => {
+      const desired = coreInfo.source.category;
+      const others = corePool.filter(
+        (entry) => entry.root !== root && !meaningsOverlap(entry.core, coreInfo.core, lang),
+      );
+      const ordered = [
+        ...pick(others.filter((entry) => entry.category === desired), others.length),
+        ...pick(others.filter((entry) => entry.category !== desired), others.length),
+      ];
+
+      const distractors: string[] = [];
+      const seen = new Set<string>();
+      for (const entry of ordered) {
+        if (distractors.length >= 3) break;
+        const key = normalizeMeaning(entry.core, lang);
+        if (seen.has(key)) continue;
+        if (distractors.some((other) => meaningsOverlap(other, entry.core, lang))) continue;
+        seen.add(key);
+        distractors.push(entry.core);
+      }
+      if (distractors.length < 2) return null;
+
+      return {
+        kind: 'core',
+        lemma: coreInfo.source,
+        root,
+        core: coreInfo.core,
+        familyCount: family.length,
+        family: familyPreview(family, coreInfo.source),
+        options: pick([coreInfo.core, ...distractors], distractors.length + 1),
+        answer: coreInfo.core,
+        verse: await rootVerse(db, coreInfo.source.id, lang),
+      };
+    };
+
+    const makeWord = async (): Promise<RootQuestion | null> => {
+      const targets = family.filter((member) => member.learned === 0);
+      const built = buildWordQuestion(family, targets, lang);
+      if (!built) return null;
+      return {
+        kind: 'word',
+        lemma: built.target,
+        root,
+        core: coreInfo.core,
+        familyCount: family.length,
+        family: familyPreview(family, built.target),
+        options: built.options,
+        answer: built.target.arabic,
+        verse: await rootVerse(db, built.target.id, lang),
+      };
+    };
+
+    const preferWord = questions.length % 2 === 1;
+    const question = preferWord
+      ? (await makeWord()) ?? (await makeCore())
+      : (await makeCore()) ?? (await makeWord());
+    if (!question) continue;
+
+    usedRoots.add(root);
+    questions.push(question);
+  }
+
+  return questions;
+}
+
+
+// ------------------------------------------------------- edatlar ve zamirler
+
+export interface FunctionQuestion {
+  lemma: LemmaRow;
+  verseKey: string;
+  surah: number;
+  ayah: number;
+  text: string;
+  meal: string;
+  position: number;
+  surface: string;
+  answer: string;
+  options: string[];
+  /** Bu kelimenin tüm işlevleri (ayet örnekleriyle birlikte). */
+  senses: { meaning: string; verseKey: string }[];
+  /** Daha önce "öğrendim" olarak işaretlendi mi? */
+  mastered: boolean;
+}
+
+interface FunctionCandidate extends LemmaRow {
+  sense_meaning: string;
+  verse_key: string;
+  position: number;
+  w_surah: number;
+  w_ayah: number;
+  text_uthmani: string;
+  meal_tr: string | null;
+  meal_en: string | null;
+  surface: string | null;
+  word_count: number;
+  mastered: number;
+}
+
+const TURKISH_VOWELS = /[aeıioöuüâîû]/g;
+
+/**
+ * İşlev karşılıklarını gruplar: "den"/"dan", "e"/"a" gibi aynı ekin
+ * ses uyumu varyantları tek seçenek olarak gösterilir.
+ */
+function senseKey(value: string): string {
+  return value
+    .toLocaleLowerCase('tr-TR')
+    .replace(/[^a-zçğıöşü ]/g, ' ')
+    .replace(TURKISH_VOWELS, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+interface SenseGroup {
+  key: string;
+  label: string;
+}
+
+function senseGroups(meanings: string[]): SenseGroup[] {
+  const seen = new Map<string, SenseGroup>();
+  for (const raw of meanings) {
+    const label = raw.trim();
+    if (!label) continue;
+    const key = senseKey(label);
+    if (!seen.has(key)) seen.set(key, { key, label });
+  }
+  return Array.from(seen.values());
+}
+
+/** Aynı kelimenin bağlamsal işlevlerini (ayet örnekleriyle) getirir. */
+export async function getFunctionSenses(
+  db: SQLiteDatabase,
+  lemmaId: string,
+  lang: Lang,
+): Promise<{ meaning: string; verseKey: string }[]> {
+  return db.getAllAsync<{ meaning: string; verseKey: string }>(
+    `SELECT meaning, verse_key AS verseKey
+       FROM function_senses
+      WHERE lemma_id = ? AND lang = ?
+      ORDER BY reviewed DESC, verse_key ASC`,
+    lemmaId,
+    lang,
+  );
+}
+
+/**
+ * Edat/zamir turu: gerçek bir ayette vurgulanan işlev kelimesinin o bağlamdaki
+ * karşılığını sorar. Aynı kelimenin farklı işlevleri seçenek olarak gelir;
+ * böylece "her ayette aynı anlama gelmez" doğrudan görülür.
+ */
+export async function buildFunctionQuestions(
+  db: SQLiteDatabase,
+  lang: Lang,
+  count = 10,
+): Promise<FunctionQuestion[]> {
+  let rows: FunctionCandidate[];
+  try {
+    rows = await db.getAllAsync<FunctionCandidate>(
+      `SELECT l.id, l.rank, l.arabic, l.translit, l.root, l.category,
+              l.pos_tr, l.pos_en, l.occurrences, l.coverage_pct,
+              l.meaning_tr, l.meaning_en, l.is_function,
+              s.meaning AS sense_meaning, s.verse_key AS verse_key, s.position AS position,
+              v.surah AS w_surah, v.ayah AS w_ayah, v.text_uthmani AS text_uthmani,
+              v.meal_tr AS meal_tr, v.meal_en AS meal_en,
+              w.surface AS surface,
+              (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
+              COALESCE(uf.mastered, 0) AS mastered
+         FROM function_senses s
+         JOIN lemmas l ON l.id = s.lemma_id
+         JOIN verses v ON v.key = s.verse_key
+         LEFT JOIN words w ON w.verse_key = s.verse_key AND w.position = s.position
+         LEFT JOIN user_function uf ON uf.lemma_id = l.id
+        WHERE s.lang = ? AND l.is_function = 1
+        ORDER BY COALESCE(uf.mastered, 0) ASC, s.reviewed DESC, RANDOM()
+        LIMIT 240`,
+      lang,
+    );
+  } catch {
+    return [];
+  }
+  if (rows.length === 0) return [];
+
+  const senseRows = await db.getAllAsync<{ lemma_id: string; meaning: string; verse_key: string }>(
+    `SELECT lemma_id, meaning, verse_key FROM function_senses WHERE lang = ?`,
+    lang,
+  );
+  const sensesByLemma = new Map<string, { meaning: string; verseKey: string }[]>();
+  for (const row of senseRows) {
+    const list = sensesByLemma.get(row.lemma_id);
+    if (list) list.push({ meaning: row.meaning, verseKey: row.verse_key });
+    else sensesByLemma.set(row.lemma_id, [{ meaning: row.meaning, verseKey: row.verse_key }]);
+  }
+
+  // Tüm işlev kelimelerinin karşılıkları: yetmeyen seçenekleri doldurmak için.
+  const allGroups = senseGroups(senseRows.map((row) => row.meaning));
+  const fillers = pick(allGroups, Math.min(allGroups.length, 40));
+
+  const questions: FunctionQuestion[] = [];
+  const usedVerses = new Set<string>();
+  const perLemma = new Map<string, number>();
+  const answersByLemma = new Map<string, Set<string>>();
+
+  for (const row of rows) {
+    if (questions.length >= count) break;
+    if ((perLemma.get(row.id) ?? 0) >= 2) continue;
+    if (usedVerses.has(row.verse_key)) continue;
+    if (!row.surface) continue;
+
+    const split = clozeSplit(row.text_uthmani, row.position, row.word_count);
+    if (!split) continue;
+
+    const answer = row.sense_meaning.trim();
+    if (!answer) continue;
+
+    const answerKey = senseKey(answer);
+    const seenAnswers = answersByLemma.get(row.id) ?? new Set<string>();
+    if (seenAnswers.has(answerKey)) continue;
+
+    const lemmaMeanings = (sensesByLemma.get(row.id) ?? []).map((sense) => sense.meaning);
+    const lemmaGroups = senseGroups([...lemmaMeanings, answer]);
+    const correct = lemmaGroups.find((group) => group.key === answerKey);
+    if (!correct) continue;
+
+    const distractors: SenseGroup[] = [];
+    const taken = new Set<string>([correct.key]);
+    for (const group of lemmaGroups) {
+      if (distractors.length >= 3) break;
+      if (taken.has(group.key)) continue;
+      taken.add(group.key);
+      distractors.push(group);
+    }
+    for (const group of fillers) {
+      if (distractors.length >= 3) break;
+      if (taken.has(group.key)) continue;
+      taken.add(group.key);
+      distractors.push(group);
+    }
+    if (distractors.length < 2) continue;
+
+    const meal = (lang === 'tr' ? row.meal_tr : row.meal_en) ||
+      (lang === 'tr' ? row.meal_en : row.meal_tr) ||
+      '';
+
+    perLemma.set(row.id, (perLemma.get(row.id) ?? 0) + 1);
+    seenAnswers.add(answerKey);
+    answersByLemma.set(row.id, seenAnswers);
+    usedVerses.add(row.verse_key);
+
+    const senseList: { meaning: string; verseKey: string }[] = [];
+    const seenSenseKeys = new Set<string>();
+    for (const sense of sensesByLemma.get(row.id) ?? []) {
+      const key = senseKey(sense.meaning);
+      if (seenSenseKeys.has(key)) continue;
+      seenSenseKeys.add(key);
+      senseList.push(sense);
+      if (senseList.length >= 5) break;
+    }
+
+    questions.push({
+      lemma: {
+        id: row.id,
+        rank: row.rank,
+        arabic: row.arabic,
+        translit: row.translit,
+        root: row.root,
+        category: row.category,
+        pos_tr: row.pos_tr,
+        pos_en: row.pos_en,
+        occurrences: row.occurrences,
+        coverage_pct: row.coverage_pct,
+        meaning_tr: row.meaning_tr,
+        meaning_en: row.meaning_en,
+        is_function: row.is_function,
+      },
+      verseKey: row.verse_key,
+      surah: row.w_surah,
+      ayah: row.w_ayah,
+      text: row.text_uthmani,
+      meal,
+      position: row.position,
+      surface: split.word,
+      answer: correct.label,
+      options: pick([correct.label, ...distractors.map((group) => group.label)], distractors.length + 1),
+      senses: senseList,
+      mastered: row.mastered === 1,
+    });
+  }
+
+  return questions;
+}
+
+export interface FunctionProgress {
+  total: number;
+  mastered: number;
+  coverage: number;
+}
+
+export async function getFunctionProgress(db: SQLiteDatabase): Promise<FunctionProgress> {
+  const row = await db.getFirstAsync<{ total: number; mastered: number; learned: number; all_coverage: number }>(
+    `SELECT
+       (SELECT COUNT(*) FROM lemmas WHERE is_function = 1) AS total,
+       (SELECT COUNT(*) FROM user_function uf JOIN lemmas l ON l.id = uf.lemma_id
+         WHERE l.is_function = 1 AND uf.mastered = 1) AS mastered,
+       COALESCE((SELECT SUM(l.coverage_pct) FROM lemmas l JOIN user_function uf ON uf.lemma_id = l.id
+                  WHERE l.is_function = 1 AND uf.mastered = 1), 0) AS learned,
+       COALESCE((SELECT SUM(coverage_pct) FROM lemmas WHERE is_function = 1), 0) AS all_coverage`,
+  );
+  const total = row?.total ?? 0;
+  const all = row?.all_coverage ?? 0;
+  return {
+    total,
+    mastered: row?.mastered ?? 0,
+    coverage: all > 0 ? (100 * (row?.learned ?? 0)) / all : 0,
+  };
+}
+
+/** Tur sırasında cevabı kaydeder; "öğrendim" işareti ayrıca konur. */
+export async function recordFunctionAnswer(
+  db: SQLiteDatabase,
+  lemmaId: string,
+  correct: boolean,
+  now: Date = new Date(),
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO user_function(lemma_id, correct, seen, mastered, last_seen)
+     VALUES(?, ?, 1, 0, ?)
+     ON CONFLICT(lemma_id) DO UPDATE SET
+       correct = user_function.correct + ?,
+       seen = user_function.seen + 1,
+       last_seen = excluded.last_seen`,
+    lemmaId,
+    correct ? 1 : 0,
+    now.toISOString(),
+    correct ? 1 : 0,
+  );
+}
+
+export async function markFunctionLearned(
+  db: SQLiteDatabase,
+  lemmaId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO user_function(lemma_id, correct, seen, mastered, last_seen)
+     VALUES(?, 1, 1, 1, ?)
+     ON CONFLICT(lemma_id) DO UPDATE SET mastered = 1, last_seen = excluded.last_seen`,
+    lemmaId,
+    now.toISOString(),
+  );
+}
+
+export async function unmarkFunctionLearned(db: SQLiteDatabase, lemmaId: string): Promise<void> {
+  await db.runAsync('UPDATE user_function SET mastered = 0 WHERE lemma_id = ?', lemmaId);
+}
+
+export async function isFunctionMastered(db: SQLiteDatabase, lemmaId: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ mastered: number }>(
+    'SELECT mastered FROM user_function WHERE lemma_id = ?',
+    lemmaId,
+  );
+  return row?.mastered === 1;
+}
+
+// ---------------------------------------------------------------- sürüm
+
+export async function getContentVersion(db: SQLiteDatabase): Promise<string | null> {
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'content_version'");
+  return row?.value ?? null;
+}
+
+export async function getContentCounts(db: SQLiteDatabase): Promise<{ lemmas: number; roots: number; verses: number }> {
+  const row = await db.getFirstAsync<{ lemmas: number; roots: number; verses: number }>(
+    `SELECT (SELECT COUNT(*) FROM lemmas) AS lemmas,
+            (SELECT COUNT(*) FROM roots) AS roots,
+            (SELECT COUNT(*) FROM verses) AS verses`,
+  );
+  return row ?? { lemmas: 0, roots: 0, verses: 0 };
+}

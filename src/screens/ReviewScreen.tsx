@@ -1,0 +1,580 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useI18n } from '../i18n';
+import { colors, radius, spacing } from '../theme';
+import { ArabicText, Pill, ProgressBar } from '../components/ui';
+import { applyGrade, getExampleVerse, markLearned, type ExampleVerse, type Settings, type StudyItem } from '../db';
+import { previewIntervals, Rating, type Grade } from '../srs';
+import { categoryLabel } from '../labels';
+
+type Props = {
+  items: StudyItem[];
+  settings: Settings;
+  onClose: () => void;
+};
+
+const RATING_COLORS: Record<number, { bg: string; fg: string }> = {
+  [Rating.Again]: { bg: '#F8E3E1', fg: '#8F2D24' },
+  [Rating.Hard]: { bg: '#F7EBD8', fg: '#8A5A18' },
+  [Rating.Good]: { bg: colors.primary, fg: colors.white },
+  [Rating.Easy]: { bg: '#E1ECF7', fg: '#1F4E79' },
+};
+
+function splitVerse(text: string, surface: string): [string, string, string] | null {
+  const word = surface.trim();
+  if (!word) return null;
+  const idx = text.indexOf(word);
+  if (idx < 0) return null;
+  return [text.slice(0, idx), word, text.slice(idx + word.length)];
+}
+
+export function ReviewScreen({ items, settings, onClose }: Props) {
+  const db = useSQLiteContext();
+  const { t, lang } = useI18n();
+  const insets = useSafeAreaInsets();
+  const [sessionItems, setSessionItems] = useState<StudyItem[]>(items);
+  const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [done, setDone] = useState(false);
+  const [example, setExample] = useState<ExampleVerse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [reviewedCount, setReviewedCount] = useState(0);
+  const [learnedCount, setLearnedCount] = useState(0);
+  const [gradedIds, setGradedIds] = useState<Set<string>>(() => new Set());
+
+  const item = sessionItems[index];
+  const isGraded = item ? gradedIds.has(item.lemma.id) : false;
+  const previews = useMemo(
+    () => (item ? previewIntervals(item.card, new Date(), lang) : {}),
+    [item, lang],
+  );
+
+  useEffect(() => {
+    if (!item) return;
+    let cancelled = false;
+    getExampleVerse(db, item.lemma.id).then((row) => {
+      if (!cancelled) setExample(row);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, item]);
+
+  if (!item) return null;
+
+  const meaning = lang === 'tr' ? item.lemma.meaning_tr : item.lemma.meaning_en;
+  const fallbackMeaning = lang === 'tr' ? item.lemma.meaning_en : item.lemma.meaning_tr;
+  const verseParts = example ? splitVerse(example.text_uthmani, example.surface) : null;
+
+  const goTo = (next: number, nextGraded?: boolean) => {
+    const target = sessionItems[next];
+    if (!target) return;
+    setIndex(next);
+    setRevealed(nextGraded ?? gradedIds.has(target.lemma.id));
+    setExample(null);
+  };
+
+  const goPrevious = () => {
+    if (index > 0) goTo(index - 1);
+  };
+
+  const goNext = () => {
+    if (index + 1 >= sessionItems.length) {
+      setDone(true);
+      return;
+    }
+    goTo(index + 1);
+  };
+
+  const grade = async (rating: Grade) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await applyGrade(db, item.card, rating, new Date());
+      setGradedIds((prev) => new Set(prev).add(item.lemma.id));
+      setReviewedCount((count) => count + 1);
+      if (index + 1 >= sessionItems.length) {
+        setDone(true);
+      } else {
+        const nextItem = sessionItems[index + 1];
+        goTo(index + 1, gradedIds.has(nextItem.lemma.id));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Kartı SRS'ten çıkarıp “Öğrendim” listesine taşır; günlük tekrarda bir daha çıkmaz. */
+  const learnWord = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markLearned(db, item.lemma.id);
+      const next = sessionItems.filter((row) => row.lemma.id !== item.lemma.id);
+      setSessionItems(next);
+      setLearnedCount((count) => count + 1);
+      setRevealed(false);
+      setExample(null);
+      if (next.length === 0 || index >= next.length) {
+        setDone(true);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.lg }]}>
+        <View style={styles.doneWrap}>
+          <View style={styles.doneIcon}>
+            <Ionicons name="checkmark" size={34} color={colors.white} />
+          </View>
+          <Text style={styles.doneTitle}>{t('session_done')}</Text>
+          <Text style={styles.doneBody}>{t('graded', { n: reviewedCount })}</Text>
+          {learnedCount > 0 ? (
+            <Text style={styles.doneLearned}>{t('session_learned', { n: learnedCount })}</Text>
+          ) : null}
+          <Pressable onPress={onClose} style={styles.doneButton}>
+            <Text style={styles.doneButtonText}>{t('back_home')}</Text>
+          </Pressable>
+          {sessionItems.length > 0 ? (
+            <Pressable
+              onPress={() => {
+                setDone(false);
+                setRevealed(true);
+                setExample(null);
+                setIndex(sessionItems.length - 1);
+              }}
+              style={styles.browseButton}
+            >
+              <Ionicons name="albums-outline" size={16} color={colors.textMuted} />
+              <Text style={styles.browseButtonText}>{t('review_browse')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom }]}>
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={goPrevious}
+          disabled={index === 0}
+          hitSlop={10}
+          accessibilityLabel={t('review_previous')}
+          style={[styles.navButton, index === 0 && styles.navButtonDisabled]}
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.textMuted} />
+        </Pressable>
+        <Pressable onPress={onClose} hitSlop={10} style={styles.closeButton}>
+          <Ionicons name="close" size={20} color={colors.textMuted} />
+        </Pressable>
+        <View style={styles.progressWrap}>
+          <View style={styles.progressLabels}>
+            <Text style={styles.progressTitle}>{t('review_title')}</Text>
+            <Text style={styles.progressCount}>
+              {index + 1} / {sessionItems.length}
+            </Text>
+          </View>
+          <ProgressBar value={(index + (revealed ? 0.5 : 0)) / sessionItems.length} />
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <Pressable onPress={() => setRevealed(true)} style={styles.card}>
+          <View style={styles.cardTop}>
+            <Pill label={item.isNew ? t('new_word') : t('review_word')} tone={item.isNew ? 'gold' : 'green'} />
+            <Pill label={categoryLabel(item.lemma.category, t)} />
+          </View>
+
+          <ArabicText style={styles.cardArabic}>{item.lemma.arabic}</ArabicText>
+          <Text style={styles.cardTranslit}>{item.lemma.translit ?? ''}</Text>
+
+          {!revealed ? (
+            <View style={styles.revealHint}>
+              <Ionicons name="eye-outline" size={18} color={colors.textMuted} />
+              <Text style={styles.revealHintText}>{t('tap_to_reveal')}</Text>
+            </View>
+          ) : (
+            <View style={styles.answer}>
+              <Text style={styles.meaning}>{meaning || fallbackMeaning || '—'}</Text>
+              <Text style={styles.meta}>
+                {item.lemma.root ? `${t('root')}: ${item.lemma.root}  ·  ` : ''}
+                {item.lemma.occurrences} {t('occurrences')}
+              </Text>
+
+              {example ? (
+                <View style={styles.example}>
+                  <Text style={styles.exampleLabel}>{t('example_verse')}</Text>
+                  <Text style={styles.exampleArabic}>
+                    {verseParts ? (
+                      <>
+                        {verseParts[0]}
+                        <Text style={styles.exampleHighlight}>{verseParts[1]}</Text>
+                        {verseParts[2]}
+                      </>
+                    ) : (
+                      example.text_uthmani
+                    )}
+                  </Text>
+                  <Text style={styles.exampleMeal}>
+                    {(lang === 'tr' ? example.meal_tr : example.meal_en) || example.meal_tr || example.meal_en || ''}
+                  </Text>
+                  <Text style={styles.exampleRef}>
+                    {example.verse_key.replace(':', ' : ')}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </Pressable>
+
+        <Text style={styles.footnote}>
+          {settings.stage} · {t('settings_stage')}
+        </Text>
+      </ScrollView>
+
+      {isGraded ? (
+        <View style={styles.gradedFooter}>
+          <Text style={styles.gradedNote}>{t('review_graded_note')}</Text>
+          <Pressable
+            onPress={goNext}
+            style={({ pressed }) => [styles.continueButton, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            <Text style={styles.continueButtonText}>{t('review_continue')}</Text>
+            <Ionicons name="arrow-forward" size={16} color={colors.white} />
+          </Pressable>
+        </View>
+      ) : revealed ? (
+        <>
+          <Pressable
+            disabled={busy}
+            onPress={learnWord}
+            style={({ pressed }) => [styles.learnButton, { opacity: pressed || busy ? 0.7 : 1 }]}
+          >
+            <Ionicons name="checkmark-done-outline" size={16} color={colors.primary} />
+            <Text style={styles.learnButtonText}>{t('mark_learned')}</Text>
+          </Pressable>
+          <View style={styles.ratingRow}>
+          {([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[]).map((rating) => {
+            const palette = RATING_COLORS[rating];
+            const label =
+              rating === Rating.Again ? t('again') : rating === Rating.Hard ? t('hard') : rating === Rating.Good ? t('good') : t('easy');
+            return (
+              <Pressable
+                key={rating}
+                disabled={busy}
+                onPress={() => grade(rating)}
+                style={({ pressed }) => [
+                  styles.ratingButton,
+                  { backgroundColor: palette.bg, opacity: pressed || busy ? 0.75 : 1 },
+                ]}
+              >
+                <Text style={[styles.ratingLabel, { color: palette.fg }]}>{label}</Text>
+                <Text style={[styles.ratingInterval, { color: palette.fg }]}>{previews[rating] ?? '—'}</Text>
+              </Pressable>
+            );
+          })}
+          </View>
+        </>
+      ) : (
+        <View style={styles.bottomHint}>
+          <Text style={styles.bottomHintText}>{t('tap_to_reveal')}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navButton: {
+    width: 32,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navButtonDisabled: {
+    opacity: 0.3,
+  },
+  progressWrap: {
+    flex: 1,
+  },
+  progressLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  progressTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+  },
+  progressCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  scroll: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.xl,
+    minHeight: 340,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  cardArabic: {
+    fontSize: 44,
+    lineHeight: 78,
+    marginTop: spacing.lg,
+    textAlign: 'center',
+  },
+  cardTranslit: {
+    textAlign: 'center',
+    fontSize: 14,
+    fontStyle: 'italic',
+    color: colors.textMuted,
+  },
+  revealHint: {
+    marginTop: spacing.xxl,
+    alignItems: 'center',
+    gap: 6,
+  },
+  revealHintText: {
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  answer: {
+    marginTop: spacing.lg,
+  },
+  meaning: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.text,
+    textAlign: 'center',
+    lineHeight: 32,
+  },
+  meta: {
+    marginTop: spacing.sm,
+    fontSize: 12,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  example: {
+    marginTop: spacing.lg,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  exampleLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginBottom: 6,
+  },
+  exampleArabic: {
+    fontSize: 24,
+    lineHeight: 46,
+    color: colors.text,
+    textAlign: 'right',
+    writingDirection: 'rtl',
+  },
+  exampleHighlight: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  exampleMeal: {
+    marginTop: spacing.sm,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.textMuted,
+  },
+  exampleRef: {
+    marginTop: 6,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+  footnote: {
+    marginTop: spacing.lg,
+    textAlign: 'center',
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
+  ratingButton: {
+    flex: 1,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    minHeight: 62,
+    justifyContent: 'center',
+  },
+  ratingLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  ratingInterval: {
+    marginTop: 2,
+    fontSize: 10,
+    fontWeight: '600',
+    opacity: 0.8,
+  },
+  bottomHint: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    alignItems: 'center',
+  },
+  bottomHintText: {
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  gradedFooter: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  gradedNote: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  continueButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: 13,
+  },
+  continueButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.white,
+  },
+  browseButton: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.lg,
+  },
+  browseButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  learnButton: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primarySoft,
+    backgroundColor: colors.primarySoft,
+  },
+  learnButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  doneLearned: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primary,
+    textAlign: 'center',
+  },
+  doneWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  doneIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
+  doneTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: colors.text,
+    textAlign: 'center',
+  },
+  doneBody: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  doneButton: {
+    marginTop: spacing.xl,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.xxl,
+  },
+  doneButtonText: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+});

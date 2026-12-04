@@ -1,0 +1,361 @@
+import React, { useCallback, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';import { useI18n } from '../i18n';
+import { colors, radius, spacing } from '../theme';
+import { Card, SectionTitle } from '../components/ui';
+import { getContentCounts, getContentVersion, getStats, resetProgress, type Settings, type Stats } from '../db';
+import { STAGES, stageLabelKey } from '../stages';
+
+type Props = {
+  settings: Settings;
+  updateSettings: (patch: Partial<Settings>) => Promise<void>;
+};
+
+export function SettingsScreen({ settings, updateSettings }: Props) {
+  const db = useSQLiteContext();
+  const { t, lang } = useI18n();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [version, setVersion] = useState<string>('');
+  const [counts, setCounts] = useState<{ lemmas: number; roots: number; verses: number } | null>(null);
+
+  const load = async () => {
+    const [s, v, c] = await Promise.all([
+      getStats(db, settings.dailyNew, settings.stage),
+      getContentVersion(db),
+      getContentCounts(db),
+    ]);
+    setStats(s);
+    setVersion(v ?? '');
+    setCounts(c);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, settings.dailyNew, settings.stage]),
+  );
+
+  const confirmReset = () => {
+    Alert.alert(t('settings_reset'), t('settings_reset_confirm'), [
+      { text: t('settings_cancel'), style: 'cancel' },
+      {
+        text: t('settings_reset'),
+        style: 'destructive',
+        onPress: async () => {
+          await resetProgress(db);
+          await load();
+        },
+      },
+    ]);
+  };
+
+  const changeDaily = (delta: number) => {
+    const next = Math.max(5, Math.min(40, settings.dailyNew + delta));
+    updateSettings({ dailyNew: next });
+  };
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <Text style={styles.title}>{t('settings_title')}</Text>
+
+      <SectionTitle>{t('settings_language')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.segment}>
+          {(['tr', 'en'] as const).map((code) => {
+            const active = settings.lang === code;
+            return (
+              <Pressable
+                key={code}
+                onPress={() => updateSettings({ lang: code })}
+                style={[styles.segmentItem, active && styles.segmentItemActive]}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {code === 'tr' ? 'Türkçe' : 'English'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <SectionTitle>{t('settings_daily')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{t('settings_daily')}</Text>
+            <Text style={styles.rowNote}>{t('settings_daily_note')}</Text>
+          </View>
+          <View style={styles.stepper}>
+            <Pressable onPress={() => changeDaily(-5)} hitSlop={6} style={styles.stepButton}>
+              <Ionicons name="remove" size={16} color={colors.primary} />
+            </Pressable>
+            <Text style={styles.stepValue}>{settings.dailyNew}</Text>
+            <Pressable onPress={() => changeDaily(5)} hitSlop={6} style={styles.stepButton}>
+              <Ionicons name="add" size={16} color={colors.primary} />
+            </Pressable>
+          </View>
+        </View>
+      </Card>
+
+      <SectionTitle>{t('settings_stage')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.chips}>
+          {STAGES.map((stage) => {
+            const active = settings.stage === stage;
+            const label = t(stageLabelKey(stage));
+            return (
+              <Pressable
+                key={stage}
+                onPress={() => updateSettings({ stage })}
+                style={[styles.chip, active && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.rowNote}>{t('settings_stage_note')}</Text>
+      </Card>
+
+      <SectionTitle>{t('reading_title')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1, paddingRight: spacing.md }}>
+            <Text style={styles.rowTitle}>{t('settings_show_glosses')}</Text>
+            <Text style={styles.rowNote}>{t('settings_show_glosses_note')}</Text>
+          </View>
+          <Switch
+            value={settings.showGlosses}
+            onValueChange={(value) => updateSettings({ showGlosses: value })}
+            trackColor={{ false: colors.border, true: colors.primarySoft }}
+            thumbColor={settings.showGlosses ? colors.primary : '#F4F4F5'}
+          />
+        </View>
+      </Card>
+
+      <SectionTitle>{t('settings_progress')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.statGrid}>
+          <SmallStat label={t('stat_introduced')} value={String(stats?.introduced ?? 0)} />
+          <SmallStat label={t('stat_learned')} value={String(stats?.learned ?? 0)} />
+          <SmallStat label={t('stat_total_reviews')} value={String(stats?.totalReviews ?? 0)} />
+          <SmallStat label={t('stat_streak')} value={`${stats?.streak ?? 0}`} />
+          <SmallStat
+            label={t('coverage_reviewed')}
+            value={`%${(stats?.reviewedCoverage ?? 0).toFixed(1)}`}
+          />
+          <SmallStat
+            label={t('coverage_learned')}
+            value={`%${(stats?.learnedCoverage ?? 0).toFixed(1)}`}
+          />
+        </View>
+        <Pressable onPress={confirmReset} style={styles.resetButton}>
+          <Ionicons name="trash-outline" size={16} color={colors.danger} />
+          <Text style={styles.resetText}>{t('settings_reset')}</Text>
+        </Pressable>
+      </Card>
+
+      <SectionTitle>{t('settings_content')}</SectionTitle>
+      <Card style={styles.card}>
+        <Text style={styles.rowNote}>
+          {counts ? `${counts.lemmas} lemma · ${counts.roots} ${t('root').toLowerCase()} · ${counts.verses} ${t('verse_short')}` : '—'}
+        </Text>
+        {version ? <Text style={styles.version}>v{version}</Text> : null}
+      </Card>
+
+      <SectionTitle>{t('credit_title')}</SectionTitle>
+      <Card style={styles.card}>
+        <Text style={styles.body}>{t('credit_body')}</Text>
+      </Card>
+
+      <SectionTitle>{t('settings_about')}</SectionTitle>
+      <Card style={styles.card}>
+        <Text style={styles.body}>{t('about_body')}</Text>
+      </Card>
+
+      <Text style={styles.footer}>Suffa · 0.1.0 · {lang === 'tr' ? 'Ücretsiz, reklamsız' : 'Free, no ads'}</Text>
+    </ScrollView>
+  );
+}
+
+function SmallStat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.smallStat}>
+      <Text style={styles.smallStatValue}>{value}</Text>
+      <Text style={styles.smallStatLabel}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: 120,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: colors.primary,
+    marginTop: spacing.sm,
+  },
+  card: {
+    padding: spacing.lg,
+  },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    padding: 4,
+    gap: 4,
+  },
+  segmentItem: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: radius.sm,
+  },
+  segmentItemActive: {
+    backgroundColor: colors.primary,
+  },
+  segmentText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  segmentTextActive: {
+    color: colors.white,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  rowNote: {
+    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.textMuted,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  stepButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  stepValue: {
+    minWidth: 24,
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  chip: {
+    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  chipTextActive: {
+    color: colors.white,
+  },
+  statGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  smallStat: {
+    width: '47%',
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+  },
+  smallStatValue: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  smallStatLabel: {
+    marginTop: 2,
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  resetButton: {
+    marginTop: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#F0C9C4',
+    backgroundColor: '#FBEAE8',
+  },
+  resetText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.danger,
+  },
+  body: {
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.textMuted,
+  },
+  version: {
+    marginTop: spacing.sm,
+    fontSize: 11,
+    color: colors.accent,
+    fontWeight: '700',
+  },
+  footer: {
+    marginTop: spacing.xl,
+    textAlign: 'center',
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+});

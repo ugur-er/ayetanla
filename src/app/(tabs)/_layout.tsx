@@ -1,0 +1,77 @@
+import React from 'react';
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useI18n } from '../../i18n';
+import { useAppSettings } from '../../context/settings';
+import { colors } from '../../theme';
+
+export default function TabsLayout() {
+  const { t } = useI18n();
+  const { settings } = useAppSettings();
+
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          display: settings.onboarded ? 'flex' : 'none',
+        },
+        tabBarLabelStyle: {
+          fontSize: 10,
+          fontWeight: '700',
+        },
+        tabBarHideOnKeyboard: true,
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: t('tab_today'),
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'sunny' : 'sunny-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="read"
+        options={{
+          title: t('tab_read'),
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'book' : 'book-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="context"
+        options={{
+          title: t('tab_context'),
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'reader' : 'reader-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="quiz"
+        options={{
+          title: t('tab_quiz'),
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'flash' : 'flash-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: t('tab_settings'),
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'settings' : 'settings-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
+          ),
+        }}
+      />
+    </Tabs>
+  );
+}
