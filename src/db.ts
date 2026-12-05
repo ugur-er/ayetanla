@@ -331,7 +331,8 @@ export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
   const lang = map.get('lang');
   return {
     lang: lang === 'en' ? 'en' : 'tr',
-    dailyNew: num('dailyNew', DEFAULT_SETTINGS.dailyNew),
+    // Eski sürümde 40'a kadar seçilebiliyordu ama günde en fazla 30 açılıyordu.
+    dailyNew: Math.max(1, Math.min(DAILY_NEW_MAX, num('dailyNew', DEFAULT_SETTINGS.dailyNew))),
     stage: num('stage', DEFAULT_SETTINGS.stage),
     lastSurah: num('lastSurah', DEFAULT_SETTINGS.lastSurah),
     lastAyah: num('lastAyah', DEFAULT_SETTINGS.lastAyah),
@@ -415,6 +416,9 @@ const DUE_TODAY_SQL = 'c.state <> 0 AND c.due < ? AND (c.last_review IS NULL OR 
 export const REVIEW_LIMIT = 60;
 /** Bir günde en fazla kaç yeni kart açılır (ayar ne olursa olsun üst sınır). */
 export const NEW_LIMIT = 30;
+/** Ayarlardaki günlük yeni kelime aralığı; üst sınır günlük tavanla aynı. */
+export const DAILY_NEW_MIN = 5;
+export const DAILY_NEW_MAX = NEW_LIMIT;
 /** "Gün tamam" için çalışılması gereken kelime sayısı (az ama devamlı). */
 export const MIN_DAILY = 10;
 

@@ -6,7 +6,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
 import { Card, ConfirmModal, SectionTitle } from '../components/ui';
-import { getContentCounts, getContentVersion, getStats, resetProgress, type Settings, type Stats } from '../db';
+import {
+  DAILY_NEW_MAX,
+  DAILY_NEW_MIN,
+  getContentCounts,
+  getContentVersion,
+  getStats,
+  resetProgress,
+  type Settings,
+  type Stats,
+} from '../db';
 import { STAGES, stageLabelKey } from '../stages';
 import { ANDROID_APK_URL, apkDownloadMode } from '../app-download';
 
@@ -56,7 +65,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
     lang === 'tr' ? `%${value.toFixed(1)}` : `${value.toFixed(1)}%`;
 
   const changeDaily = (delta: number) => {
-    const next = Math.max(5, Math.min(40, settings.dailyNew + delta));
+    const next = Math.max(DAILY_NEW_MIN, Math.min(DAILY_NEW_MAX, settings.dailyNew + delta));
     updateSettings({ dailyNew: next });
   };
 
@@ -121,11 +130,21 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
             <Text style={styles.rowNote}>{t('settings_daily_note')}</Text>
           </View>
           <View style={styles.stepper}>
-            <Pressable onPress={() => changeDaily(-5)} hitSlop={6} style={styles.stepButton}>
+            <Pressable
+              onPress={() => changeDaily(-5)}
+              disabled={settings.dailyNew <= DAILY_NEW_MIN}
+              hitSlop={6}
+              style={[styles.stepButton, settings.dailyNew <= DAILY_NEW_MIN && styles.stepButtonDisabled]}
+            >
               <Ionicons name="remove" size={16} color={colors.primary} />
             </Pressable>
             <Text style={styles.stepValue}>{settings.dailyNew}</Text>
-            <Pressable onPress={() => changeDaily(5)} hitSlop={6} style={styles.stepButton}>
+            <Pressable
+              onPress={() => changeDaily(5)}
+              disabled={settings.dailyNew >= DAILY_NEW_MAX}
+              hitSlop={6}
+              style={[styles.stepButton, settings.dailyNew >= DAILY_NEW_MAX && styles.stepButtonDisabled]}
+            >
               <Ionicons name="add" size={16} color={colors.primary} />
             </Pressable>
           </View>
@@ -327,6 +346,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  stepButtonDisabled: {
+    opacity: 0.35,
   },
   stepValue: {
     minWidth: 24,
