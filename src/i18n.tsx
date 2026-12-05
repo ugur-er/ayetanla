@@ -68,6 +68,18 @@ const tr: Dict = {
   quest_backlog_note: 'Birikmiş tekrarların var: bugün yeni kelime yok. Kalan {n} tekrar sonraki günlere kaldı.',
   welcome_back: 'Tekrar hoş geldin. Kaldığın yerden, küçük adımlarla devam edelim.',
   review_min_reached: 'Gün tamam ✓ İstersen devam et.',
+  familiar_card_title: 'Türkçeden tanıdık kelimeler',
+  familiar_card_body: '{n} kelimeyi Türkçeden zaten biliyorsun. Hızlıca işaretle; yeni kelime kotanı doldurmaz.',
+  familiar_title: 'Tanıdık kelimeler',
+  familiar_intro: 'Bu kelimeler Türkçede de var. Biliyorsan işaretle; haftalar sonra bir kez hatırlatılır.',
+  familiar_known: 'Biliyorum',
+  familiar_unsure: 'Emin değilim',
+  familiar_done_title: 'Tanıdık kelimeler tamam',
+  familiar_done_body: '{known} kelimeyi bildiğini işaretledin. Emin olmadıkların yakında tekrar karşına çıkacak.',
+  familiar_empty: 'Bu kademede işaretlenecek tanıdık kelime kalmadı.',
+  hint_tanidik: 'Türkçede: {w}',
+  hint_yakin: 'Türkçeden: {w}',
+  hint_yanlis: 'Dikkat: Türkçedeki “{w}” değil',
   settings_show_streak: 'Seriyi göster',
   settings_show_streak_note: 'Haftada 2 gün ara vermek seriyi bozmaz. İstersen seriyi ve haftalık sayacı tamamen gizleyebilirsin.',
   quest_done: 'Tam görev tamam',
@@ -332,7 +344,8 @@ const tr: Dict = {
   credit_body:
     'Kur’an metni: Tanzil Project (CC BY 3.0). Morfoloji: Quranic Arabic Corpus, University of Leeds (GPL). ' +
     'Kelime anlamları: QuranicWords veri seti (GPL-3.0) ve Greentech Apps Foundation. ' +
-    'Kelime karşılıkları: quran.com. Sûre adları: quran.com.',
+    'Kelime karşılıkları: quran.com. Sûre adları: quran.com. ' +
+    'Türkçeden tanıdık kelimeler: Vikisözlük köken bilgisi (kaikki.org, CC BY-SA).',
   about_body:
     'Suffa, Mescid-i Nebevî’nin gölgeliğinde Kur’an öğrenen Ashab-ı Suffa’ya atfen hazırlandı. ' +
     'Okuyabilen ama anlamayanlar için kelime kelime anlama yolculuğu.',
@@ -402,6 +415,18 @@ const en: Dict = {
   quest_backlog_note: 'You have a review backlog: no new words today. The remaining {n} reviews moved to the coming days.',
   welcome_back: 'Welcome back. Let’s pick up where you left off, one small step at a time.',
   review_min_reached: 'Day complete ✓ Keep going if you like.',
+  familiar_card_title: 'Words you know from Turkish',
+  familiar_card_body: 'You already know {n} words from Turkish. Mark them quickly; they do not use your new-word quota.',
+  familiar_title: 'Familiar words',
+  familiar_intro: 'These words also exist in Turkish. Mark the ones you know; they come back once, weeks later.',
+  familiar_known: 'I know it',
+  familiar_unsure: 'Not sure',
+  familiar_done_title: 'Familiar words done',
+  familiar_done_body: 'You marked {known} words as known. The ones you were unsure about will come back soon.',
+  familiar_empty: 'No familiar words left to mark at this stage.',
+  hint_tanidik: 'In Turkish: {w}',
+  hint_yakin: 'Related Turkish word: {w}',
+  hint_yanlis: 'Careful: not the Turkish “{w}”',
   settings_show_streak: 'Show streak',
   settings_show_streak_note: 'Missing up to 2 days a week does not break the streak. You can hide the streak and weekly counter entirely.',
   quest_done: 'Full quest complete',
@@ -667,7 +692,8 @@ const en: Dict = {
   credit_body:
     'Quran text: Tanzil Project (CC BY 3.0). Morphology: Quranic Arabic Corpus, University of Leeds (GPL). ' +
     'Word meanings: QuranicWords dataset (GPL-3.0) and Greentech Apps Foundation. ' +
-    'Word glosses: quran.com. Surah names: quran.com.',
+    'Word glosses: quran.com. Surah names: quran.com. ' +
+    'Words familiar from Turkish: Wiktionary etymologies (kaikki.org, CC BY-SA).',
   about_body:
     'Suffa is named after the Ashab al-Suffa, the companions who learned the Quran on the shaded ' +
     'veranda of the Prophet’s mosque. A word-by-word journey for those who can read but not yet understand.',

@@ -8,6 +8,7 @@ import {
   gradeCard,
   isNewCard,
   localDayKey,
+  Rating,
   type Grade,
   type StoredCard,
   weekActiveCount,
@@ -54,6 +55,10 @@ export interface LemmaRow {
   meaning_tr: string | null;
   meaning_en: string | null;
   is_function: number;
+  /** Türkçeden tanıdıklık: 'tanidik' | 'yakin' | 'yanlis' | null */
+  familiar_kind?: string | null;
+  /** İlgili Türkçe kelime (ör. kitap, dua, nar) */
+  familiar_tr?: string | null;
 }
 
 export interface StudyItem {
@@ -412,6 +417,15 @@ const ACTIVE_CARD_SQL =
  */
 const DUE_TODAY_SQL = 'c.state <> 0 AND c.due < ? AND (c.last_review IS NULL OR c.last_review < ?)';
 
+/**
+ * Türkçe arayüzde Türkçeden zaten tanıdık kelimeler (kitap, cennet, kalp…)
+ * yeni kelime sırasına ve "Yeni kelime" sayacına girmez; bunlar ayrı bir
+ * "Tanıdık kelimeler" turunda hızlıca işaretlenir. (l takma adı)
+ */
+function familiarSkipSql(lang: Lang): string {
+  return lang === 'tr' ? " AND (l.familiar_kind IS NULL OR l.familiar_kind <> 'tanidik')" : '';
+}
+
 /** Bir oturumda en fazla kaç vadesi gelmiş kart tekrar edilir. */
 export const REVIEW_LIMIT = 60;
 /** Bir günde en fazla kaç yeni kart açılır (ayar ne olursa olsun üst sınır). */
@@ -442,10 +456,11 @@ interface DayProgress {
 
 async function getDayProgress(
   db: SQLiteDatabase,
-  settings: Pick<Settings, 'dailyNew' | 'stage'>,
+  settings: Pick<Settings, 'dailyNew' | 'stage' | 'lang'>,
   now: Date,
 ): Promise<DayProgress> {
   const { day, startIso, endIso } = dayBounds(now);
+  const skip = familiarSkipSql(settings.lang);
   const row = await db.getFirstAsync<{
     reviewDone: number;
     newDone: number;
@@ -459,16 +474,16 @@ async function getDayProgress(
          WHERE r.day = ? AND l.is_function = 0
            AND EXISTS (SELECT 1 FROM reviews p WHERE p.lemma_id = r.lemma_id AND p.day < ?)) AS reviewDone,
        (SELECT COUNT(DISTINCT r.lemma_id) FROM reviews r JOIN lemmas l ON l.id = r.lemma_id
-         WHERE r.day = ? AND l.is_function = 0
+         WHERE r.day = ? AND l.is_function = 0${skip}
            AND NOT EXISTS (SELECT 1 FROM reviews p WHERE p.lemma_id = r.lemma_id AND p.day < ?)) AS newDone,
        (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
          WHERE ${ACTIVE_CARD_SQL} AND ${DUE_TODAY_SQL}) AS reviewRemaining,
        (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
          WHERE ${ACTIVE_CARD_SQL} AND c.state <> 0 AND c.due <= ? AND c.last_review >= ?) AS learningDue,
        (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
-         WHERE ${ACTIVE_CARD_SQL} AND c.state = 0) AS pendingNew,
+         WHERE ${ACTIVE_CARD_SQL} AND c.state = 0${skip}) AS pendingNew,
        (SELECT COUNT(*) FROM lemmas l LEFT JOIN user_cards c ON c.lemma_id = l.id
-         WHERE l.rank <= ? AND l.is_function = 0 AND c.lemma_id IS NULL
+         WHERE l.rank <= ? AND l.is_function = 0 AND c.lemma_id IS NULL${skip}
            AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)) AS freshNew`,
     day,
     day,
@@ -501,8 +516,14 @@ async function getDayProgress(
   };
 }
 
+/** LEMMA_COLUMNS'un "l." önekli hâli. */
+const LEMMA_COLUMNS_L = `l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
+              l.occurrences, l.coverage_pct, l.meaning_tr, l.meaning_en, l.is_function,
+              l.familiar_kind, l.familiar_tr`;
+
 const SESSION_COLUMNS = `l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
             l.occurrences, l.coverage_pct, l.meaning_tr, l.meaning_en, l.is_function,
+            l.familiar_kind, l.familiar_tr,
             c.lemma_id, c.due, c.stability, c.difficulty, c.scheduled_days,
             c.reps, c.lapses, c.learning_steps, c.state, c.last_review, c.created_at, c.created_day`;
 
@@ -514,12 +535,13 @@ const SESSION_COLUMNS = `l.id, l.rank, l.arabic, l.translit, l.root, l.category,
  */
 export async function drawNewItems(
   db: SQLiteDatabase,
-  settings: Pick<Settings, 'stage'>,
+  settings: Pick<Settings, 'stage' | 'lang'>,
   count: number,
   now: Date = new Date(),
   excludeIds: string[] = [],
 ): Promise<StudyItem[]> {
   if (count <= 0) return [];
+  const skip = familiarSkipSql(settings.lang);
   const exclude = excludeIds.length
     ? `AND c.lemma_id NOT IN (${excludeIds.map(() => '?').join(',')})`
     : '';
@@ -527,7 +549,7 @@ export async function drawNewItems(
     `SELECT ${SESSION_COLUMNS}
        FROM user_cards c
        JOIN lemmas l ON l.id = c.lemma_id
-      WHERE c.state = 0 AND ${ACTIVE_CARD_SQL} ${exclude}
+      WHERE c.state = 0 AND ${ACTIVE_CARD_SQL}${skip} ${exclude}
       ORDER BY c.created_at ASC, l.rank ASC
       LIMIT ?`,
     ...excludeIds,
@@ -538,12 +560,11 @@ export async function drawNewItems(
   const missing = count - items.length;
   if (missing > 0) {
     const fresh = await db.getAllAsync<LemmaRow>(
-      `SELECT l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
-              l.occurrences, l.coverage_pct, l.meaning_tr, l.meaning_en, l.is_function
+      `SELECT ${LEMMA_COLUMNS_L}
          FROM lemmas l
          LEFT JOIN user_cards c ON c.lemma_id = l.id
         WHERE c.lemma_id IS NULL AND l.rank <= ?
-          AND l.is_function = 0
+          AND l.is_function = 0${skip}
           AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)
         ORDER BY l.rank ASC
         LIMIT ?`,
@@ -827,6 +848,7 @@ export async function getStats(
   dailyNew: number,
   stage: number,
   now: Date = new Date(),
+  lang: Lang = 'tr',
 ): Promise<Stats> {
   const today = localDayKey(now);
   const counts = await db.getFirstAsync<{ introduced: number; learned: number }>(
@@ -839,7 +861,7 @@ export async function getStats(
       WHERE l.is_function = 0
         AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)`,
   );
-  const progress = await getDayProgress(db, { dailyNew, stage }, now);
+  const progress = await getDayProgress(db, { dailyNew, stage, lang }, now);
   const coverage = await db.getFirstAsync<{
     reviewed: number;
     learned: number;
@@ -990,10 +1012,64 @@ export async function markQuestBonus(db: SQLiteDatabase, now: Date = new Date())
   await db.runAsync('UPDATE user_quests SET bonus_done = 1 WHERE day = ?', day);
 }
 
+// ---------------------------------------------------------- tanıdık kelimeler
+
+const FAMILIAR_CANDIDATE_SQL = `FROM lemmas l
+       LEFT JOIN user_cards c ON c.lemma_id = l.id
+      WHERE l.familiar_kind = 'tanidik' AND l.is_function = 0 AND l.rank <= ?
+        AND (c.lemma_id IS NULL OR c.state = 0)
+        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)`;
+
+/** Kademedeki, henüz işaretlenmemiş Türkçeden tanıdık kelimeler (yalnızca TR). */
+export async function getFamiliarCandidates(
+  db: SQLiteDatabase,
+  settings: Pick<Settings, 'stage' | 'lang'>,
+  limit = 50,
+): Promise<LemmaRow[]> {
+  if (settings.lang !== 'tr') return [];
+  return db.getAllAsync<LemmaRow>(
+    `SELECT ${LEMMA_COLUMNS_L} ${FAMILIAR_CANDIDATE_SQL} ORDER BY l.rank ASC LIMIT ?`,
+    settings.stage,
+    limit,
+  );
+}
+
+export async function countFamiliarCandidates(
+  db: SQLiteDatabase,
+  settings: Pick<Settings, 'stage' | 'lang'>,
+): Promise<number> {
+  if (settings.lang !== 'tr') return 0;
+  const row = await db.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n ${FAMILIAR_CANDIDATE_SQL}`,
+    settings.stage,
+  );
+  return row?.n ?? 0;
+}
+
+/**
+ * Tanıdık kelimeyi işaretler. "Biliyorum": kart "Kolay" puanla uzun aralığa
+ * gider (haftalar sonra bir kontrol). "Emin değilim": "İyi" puanla kısa
+ * aralıkla geri gelir. Görevin "Yeni kelime" sayacına sayılmaz.
+ */
+export async function confirmFamiliar(
+  db: SQLiteDatabase,
+  lemmaId: string,
+  known: boolean,
+  now: Date = new Date(),
+): Promise<void> {
+  await addCardIfMissing(db, lemmaId, now);
+  const row = await db.getFirstAsync<StoredCard>(
+    `SELECT ${CARD_COLUMNS} FROM user_cards WHERE lemma_id = ?`,
+    lemmaId,
+  );
+  if (!row || row.state !== 0) return;
+  await applyGrade(db, row, known ? Rating.Easy : Rating.Good, now);
+}
+
 // ---------------------------------------------------------------- içerik
 
 const LEMMA_COLUMNS =
-  'id, rank, arabic, translit, root, category, pos_tr, pos_en, occurrences, coverage_pct, meaning_tr, meaning_en, is_function';
+  'id, rank, arabic, translit, root, category, pos_tr, pos_en, occurrences, coverage_pct, meaning_tr, meaning_en, is_function, familiar_kind, familiar_tr';
 
 export async function getLemma(db: SQLiteDatabase, id: string): Promise<LemmaRow | null> {
   return db.getFirstAsync<LemmaRow>(`SELECT ${LEMMA_COLUMNS} FROM lemmas WHERE id = ?`, id);

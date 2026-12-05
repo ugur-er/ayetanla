@@ -8,6 +8,7 @@ import { colors, radius, spacing } from '../theme';
 import { ArabicText, Card, ProgressBar, Pill, isolateRtl } from '../components/ui';
 import {
   addCardIfMissing,
+  countFamiliarCandidates,
   getDailyQuest,
   getStats,
   getSurahs,
@@ -30,6 +31,7 @@ type Props = {
   onStartBonus: (kind: BonusKind) => void;
   onOpenReading: (surah?: number) => void;
   onOpenCards: () => void;
+  onOpenFamiliar: () => void;
   onOpenContext: () => void;
   onOpenRoots: () => void;
   onOpenFunctions: () => void;
@@ -42,7 +44,7 @@ function greetingKey(): 'greeting_morning' | 'greeting_day' | 'greeting_evening'
   return 'greeting_evening';
 }
 
-export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReading, onOpenCards, onOpenContext, onOpenRoots, onOpenFunctions }: Props) {
+export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReading, onOpenCards, onOpenFamiliar, onOpenContext, onOpenRoots, onOpenFunctions }: Props) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
@@ -52,14 +54,17 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
   const [wordLearned, setWordLearned] = useState(false);
   const [surahs, setSurahs] = useState<SurahRow[]>([]);
   const [starting, setStarting] = useState(false);
+  const [familiarCount, setFamiliarCount] = useState(0);
 
   const load = useCallback(async () => {
-    const [nextStats, nextQuest, nextWord, nextSurahs] = await Promise.all([
-      getStats(db, settings.dailyNew, settings.stage),
+    const [nextStats, nextQuest, nextWord, nextSurahs, nextFamiliar] = await Promise.all([
+      getStats(db, settings.dailyNew, settings.stage, new Date(), settings.lang),
       getDailyQuest(db, settings),
       getWordOfDay(db, settings.stage),
       getSurahs(db),
+      countFamiliarCandidates(db, settings),
     ]);
+    setFamiliarCount(nextFamiliar);
     setStats(nextStats);
     setQuest(nextQuest);
     setWord(nextWord);
@@ -322,6 +327,22 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
         </View>
         <Text style={styles.coverageHint}>{t('functions_widget_hint')}</Text>
       </Pressable>
+
+      {familiarCount > 0 ? (
+        <Pressable
+          onPress={onOpenFamiliar}
+          style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}
+        >
+          <View style={styles.cardsIcon}>
+            <Ionicons name="hand-left-outline" size={18} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardsTitle}>{t('familiar_card_title')}</Text>
+            <Text style={styles.cardsMeta}>{t('familiar_card_body', { n: familiarCount })}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
 
       <Pressable onPress={onOpenCards} style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}>
         <View style={styles.cardsIcon}>

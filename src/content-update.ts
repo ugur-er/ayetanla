@@ -18,6 +18,7 @@ interface Backup {
   learned: Record<string, unknown>[];
   missed: Record<string, unknown>[];
   functions: Record<string, unknown>[];
+  quests: Record<string, unknown>[];
 }
 
 let pending: Backup | null = null;
@@ -57,14 +58,24 @@ export async function backupUserData(databaseName: string): Promise<boolean> {
       // bu sürümden önce edat/zamir ilerlemesi yoktu
       functions = [];
     }
-    pending = { cards, reviews, settings, learned, missed, functions };
+    let quests: Record<string, unknown>[] = [];
+    try {
+      quests = await db.getAllAsync<Record<string, unknown>>(
+        'SELECT day, review_target, new_target, bonus_done FROM user_quests',
+      );
+    } catch {
+      // bu sürümden önce günün görevi tablosu yoktu
+      quests = [];
+    }
+    pending = { cards, reviews, settings, learned, missed, functions, quests };
     return (
       cards.length > 0 ||
       reviews.length > 0 ||
       settings.length > 0 ||
       learned.length > 0 ||
       missed.length > 0 ||
-      functions.length > 0
+      functions.length > 0 ||
+      quests.length > 0
     );
   } catch {
     pending = null;
@@ -147,6 +158,17 @@ export async function restorePendingUserData(db: SQLiteDatabase): Promise<void> 
         entry.seen as number,
         entry.mastered as number,
         (entry.last_seen as string | null) ?? null,
+      );
+    }
+    // Günün görevi (ör. pekiştirme turu) içerik güncellemesinde sıfırlanmasın.
+    for (const quest of backup.quests ?? []) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO user_quests(day, review_target, new_target, bonus_done)
+         VALUES(?, ?, ?, ?)`,
+        quest.day as string,
+        quest.review_target as number,
+        quest.new_target as number,
+        quest.bonus_done as number,
       );
     }
   } catch {

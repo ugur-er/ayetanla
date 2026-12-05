@@ -33,6 +33,7 @@ export default function TodayRoute() {
         )
       }
       onOpenCards={() => router.push('/cards')}
+      onOpenFamiliar={() => router.push('/familiar')}
       onOpenContext={() =>
         router.push({ pathname: '/context', params: { quest: '0', nonce: String(Date.now()) } })
       }

@@ -35,7 +35,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
 
   const load = async () => {
     const [s, v, c] = await Promise.all([
-      getStats(db, settings.dailyNew, settings.stage),
+      getStats(db, settings.dailyNew, settings.stage, new Date(), settings.lang),
       getContentVersion(db),
       getContentCounts(db),
     ]);

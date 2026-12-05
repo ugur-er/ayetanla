@@ -261,6 +261,18 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
           ) : (
             <View style={styles.answer}>
               <Text style={styles.meaning}>{meaning || fallbackMeaning || '—'}</Text>
+              {lang === 'tr' && item.lemma.familiar_kind && item.lemma.familiar_tr ? (
+                <View style={[styles.hint, item.lemma.familiar_kind === 'yanlis' && styles.hintWarn]}>
+                  <Ionicons
+                    name={item.lemma.familiar_kind === 'yanlis' ? 'alert-circle-outline' : 'link-outline'}
+                    size={14}
+                    color={item.lemma.familiar_kind === 'yanlis' ? '#8F2D24' : colors.primary}
+                  />
+                  <Text style={[styles.hintText, item.lemma.familiar_kind === 'yanlis' && styles.hintTextWarn]}>
+                    {t(`hint_${item.lemma.familiar_kind}`, { w: item.lemma.familiar_tr })}
+                  </Text>
+                </View>
+              ) : null}
               <Text style={styles.meta}>
                 {item.lemma.root ? `${t('root')}: ${isolateRtl(item.lemma.root)}  ·  ` : ''}
                 {item.lemma.occurrences} {t('occurrences')}
@@ -378,6 +390,28 @@ const styles = StyleSheet.create({
   },
   navButtonDisabled: {
     opacity: 0.3,
+  },
+  hint: {
+    marginTop: spacing.sm,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+  },
+  hintWarn: {
+    backgroundColor: '#F8E3E1',
+  },
+  hintText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  hintTextWarn: {
+    color: '#8F2D24',
   },
   milestone: {
     marginTop: spacing.sm,

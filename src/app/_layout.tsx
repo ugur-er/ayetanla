@@ -505,6 +505,7 @@ function AppNavigator() {
       <Stack.Screen name="cards" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="roots" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="functions" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="familiar" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="review" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
     </Stack>
   );
