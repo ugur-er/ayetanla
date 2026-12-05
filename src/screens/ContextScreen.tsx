@@ -36,6 +36,8 @@ interface SessionItem {
   answer: string;
   options: string[];
   meal: string | null;
+  /** Arapça modda mealde kalın gösterilecek karşılık */
+  mealHighlight: { start: number; end: number } | null;
   mealBefore: string | null;
   mealAfter: string | null;
 }
@@ -58,7 +60,10 @@ function toArabicItem(question: ContextQuestion, lang: 'tr' | 'en'): SessionItem
     surface: question.answer,
     answer: question.answer,
     options: question.options,
-    meal: lang === 'tr' ? question.mealTr || question.mealEn : question.mealEn || question.mealTr,
+    meal:
+      question.meal ??
+      (lang === 'tr' ? question.mealTr || question.mealEn : question.mealEn || question.mealTr),
+    mealHighlight: question.mealHighlight,
     mealBefore: null,
     mealAfter: null,
   };
@@ -77,6 +82,7 @@ function toReverseItem(question: ReverseContextQuestion): SessionItem {
     answer: question.answer,
     options: question.options,
     meal: question.meal,
+    mealHighlight: null,
     mealBefore: question.mealBefore,
     mealAfter: question.mealAfter,
   };
@@ -341,7 +347,19 @@ export function ContextScreen({ settings, onRoundComplete }: Props) {
             </ArabicText>
 
             {item.meal ? (
-              <Text style={styles.meal}>{item.meal}</Text>
+              <Text style={styles.meal}>
+                {item.mealHighlight ? (
+                  <>
+                    {item.meal.slice(0, item.mealHighlight.start)}
+                    <Text style={styles.mealHighlight}>
+                      {item.meal.slice(item.mealHighlight.start, item.mealHighlight.end)}
+                    </Text>
+                    {item.meal.slice(item.mealHighlight.end)}
+                  </>
+                ) : (
+                  item.meal
+                )}
+              </Text>
             ) : (
               <Text style={styles.mealMuted}>{t('translation_missing')}</Text>
             )}
@@ -669,6 +687,10 @@ const styles = StyleSheet.create({
   verseAnswer: {
     color: colors.primary,
     fontFamily: fonts.bold,
+  },
+  mealHighlight: {
+    fontFamily: fonts.bold,
+    color: colors.text,
   },
   meal: {
     marginTop: spacing.sm,

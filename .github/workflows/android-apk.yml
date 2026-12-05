@@ -1,17 +1,8 @@
 name: Build Android APK
 
+# Yalnızca elle tetiklenir: değişiklikler toplanır, APK istenince derlenir.
+#   gh workflow run android-apk.yml
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'assets/**'
-      - 'app.json'
-      - 'app.config.js'
-      - 'plugins/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
 permissions:

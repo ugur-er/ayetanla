@@ -184,6 +184,9 @@ export interface ContextQuestion {
   text: string;
   mealTr: string | null;
   mealEn: string | null;
+  /** Gösterilecek meal (arayüz diline göre) ve içinde kalın yazılacak karşılık */
+  meal: string | null;
+  mealHighlight: { start: number; end: number } | null;
   position: number;
   answer: string;
   options: string[];
@@ -1308,6 +1311,8 @@ interface ContextRow extends LemmaRow {
   text_uthmani: string;
   meal_tr: string | null;
   meal_en: string | null;
+  gloss_tr: string | null;
+  gloss_en: string | null;
 }
 
 /**
@@ -1328,7 +1333,8 @@ export async function buildContextQuestions(
   const select = `SELECT l.*, w.verse_key AS verse_key, w.surah AS w_surah, w.ayah AS w_ayah,
                          w.position AS position, w.surface AS surface,
                          (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
-                         v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en`;
+                         v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en,
+                         w.gloss_tr AS gloss_tr, w.gloss_en AS gloss_en`;
   const from = `FROM lemmas l
                   JOIN words w ON w.lemma_id = l.id
                   JOIN verses v ON v.key = w.verse_key
@@ -1397,6 +1403,17 @@ export async function buildContextQuestions(
 
     used.add(row.id);
     usedVerses.add(row.verse_key);
+    const meal = lang === 'tr' ? row.meal_tr || row.meal_en : row.meal_en || row.meal_tr;
+    const mealLang: Lang = meal && meal === row.meal_tr ? 'tr' : 'en';
+    const ratio = (row.position - 1) / Math.max(1, row.word_count - 1);
+    const mealHighlight = meal
+      ? findMealHighlight(
+          meal,
+          mealLang === 'tr' ? [row.gloss_tr, row.meaning_tr] : [row.gloss_en, row.meaning_en],
+          ratio,
+          mealLang,
+        )
+      : null;
     questions.push({
       lemma: row,
       verseKey: row.verse_key,
@@ -1405,6 +1422,8 @@ export async function buildContextQuestions(
       text: row.text_uthmani,
       mealTr: row.meal_tr,
       mealEn: row.meal_en,
+      meal,
+      mealHighlight,
       position: row.position,
       answer: row.surface,
       options: pick([row.surface, ...distractors], 4),
@@ -1474,6 +1493,84 @@ function lowerForMatch(value: string, lang: Lang): string {
 
 function isMealWordChar(ch: string): boolean {
   return /[0-9A-Za-zÇĞİÖŞÜçğıöşüÀ-ÖØ-öø-ÿĀ-ž'’]/.test(ch);
+}
+
+/** Vurgulamada yok sayılan dil bilgisi kelimeleri (anlam taşıyan "sonra", "her" vb. hariç). */
+const HIGHLIGHT_STOPWORDS = new Set([
+  've', 'ki', 'da', 'de', 'bir', 'bu', 'şu', 'su', 'o', 'ile', 'ya', 'mi', 'mı', 'mu', 'mü',
+  // "iyilik eden", "sahip olan" gibi anlamlarda tek başına ayırt edici olmayan fiiller
+  'eden', 'edenler', 'olan', 'olanlar',
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'that', 'this',
+  'he', 'she', 'it', 'they', 'we', 'you', 'is', 'are', 'was', 'were', 'be', 'by', 'as',
+  'at', 'from', 'their', 'his', 'her', 'its', 'our', 'your', 'my', 'him', 'them', 'us',
+]);
+
+function highlightKey(word: string, lang: Lang): string {
+  return lowerForMatch(word, lang)
+    .replace(/â/g, 'a')
+    .replace(/î/g, 'i')
+    .replace(/û/g, 'u')
+    .replace(/['’]/g, '');
+}
+
+function commonPrefix(a: string, b: string): number {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  return i;
+}
+
+/**
+ * Arapça kelimenin meal içindeki karşılığını bulur (Bağlam turunda kalın
+ * gösterilir). İpuçları önem sırasıyla verilir: önce o ayetteki kelimenin
+ * kelime-kelime karşılığı, sonra lemma anlamı. Türkçe eklerine izin vermek
+ * için ortak kök (en az 4 harf; 3 harfli kelimelerde kelimenin tamamı) aranır.
+ * Kelime mealde birkaç kez geçiyorsa Arapça kelimenin ayetteki konumuna
+ * (ratio) en yakın olanı seçilir. Makul eşleşme yoksa null döner.
+ */
+export function findMealHighlight(
+  meal: string,
+  cues: (string | null | undefined)[],
+  ratio: number,
+  lang: Lang,
+): { start: number; end: number } | null {
+  const tokens = [...meal.matchAll(/[\p{L}'’]+/gu)].map((m) => ({
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+    key: highlightKey(m[0], lang),
+  }));
+  let best: { start: number; end: number; score: [number, number, number] } | null = null;
+  cues.forEach((cue, cueIndex) => {
+    const cleaned = (cue ?? '').replace(/\([^)]*\)/g, ' ');
+    for (const raw of cleaned.split(/[^\p{L}'’]+/u)) {
+      let word = highlightKey(raw, lang);
+      if (!word || HIGHLIGHT_STOPWORDS.has(word)) continue;
+      if (lang === 'tr' && word.length > 5) word = word.replace(/m[ae]k$/, '');
+      if (word.length < 3) continue;
+      for (const token of tokens) {
+        if (HIGHLIGHT_STOPWORDS.has(token.key)) continue;
+        const cp = commonPrefix(token.key, word);
+        const ok = cp >= 4 || (word.length === 3 && cp === 3);
+        if (!ok) continue;
+        const position = token.start / Math.max(1, meal.length);
+        const score: [number, number, number] = [
+          cues.length - cueIndex,
+          Math.min(cp, 8),
+          -Math.abs(position - ratio),
+        ];
+        if (
+          !best ||
+          score[0] > best.score[0] ||
+          (score[0] === best.score[0] &&
+            (score[1] > best.score[1] || (score[1] === best.score[1] && score[2] > best.score[2])))
+        ) {
+          best = { start: token.start, end: token.end, score };
+        }
+      }
+    }
+  });
+  if (!best) return null;
+  const found: { start: number; end: number } = best;
+  return { start: found.start, end: found.end };
 }
 
 /**

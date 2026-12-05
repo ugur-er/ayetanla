@@ -28,9 +28,15 @@ npx expo export --platform android
 Android uygulaması: **https://github.com/ugur-er/suffa/releases/latest/download/suffa.apk**
 (web sürümünde Ayarlar → Android uygulaması → APK indir).
 
-`main` dalına uygulama kodunu değiştiren her push, `.github/workflows/android-apk.yml`
-ile imzalı bir release APK derler ve `android-<n>` etiketli GitHub Release olarak
-yayınlar (en son sürüm "latest").
+APK otomatik derlenmez; değişiklikler toplanınca elle tetiklenir:
+
+```bash
+gh workflow run android-apk.yml
+```
+
+İş akışı (`.github/workflows/android-apk.yml`) imzalı bir release APK derler ve
+`android-<n>` etiketli GitHub Release olarak yayınlar (en son sürüm "latest").
+Web sürümü ise her push'ta otomatik yayınlanır.
 
 - İmza: `plugins/withReleaseSigning.js`; anahtar GitHub Secrets'ta
   (`SUFFA_KEYSTORE_BASE64`, `SUFFA_KEYSTORE_PASSWORD`, `SUFFA_KEY_ALIAS`).
