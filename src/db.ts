@@ -4,11 +4,13 @@ import { restorePendingUserData } from './content-update';
 import {
   computeStreak,
   createStoredCard,
+  daysSinceActive,
   gradeCard,
   isNewCard,
   localDayKey,
   type Grade,
   type StoredCard,
+  weekActiveCount,
 } from './srs';
 
 // ---------------------------------------------------------------- tipler
@@ -22,6 +24,8 @@ export interface Settings {
   showGlosses: boolean;
   /** İlk açılış tanıtımı tamamlandı mı? */
   onboarded: boolean;
+  /** Gün serisi ve haftalık sayaç gösterilsin mi? */
+  showStreak: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showGlosses: false,
   // Yalnızca ayarlar okunamazsa kullanılır: tanıtımı zorla açma.
   onboarded: true,
+  showStreak: true,
 };
 
 export interface LemmaRow {
@@ -65,6 +70,10 @@ export interface Stats {
   reviewedCoverage: number;
   learnedCoverage: number;
   streak: number;
+  /** Bu takvim haftasında çalışılan gün sayısı. */
+  weekActive: number;
+  /** Son çalışılan günden bu yana geçen gün; hiç çalışılmadıysa null. */
+  daysSinceActive: number | null;
   todayReviews: number;
   totalReviews: number;
   /** Kademedeki edat/zamir dışı kelime sayısı (ilerleme paydası). */
@@ -93,8 +102,16 @@ export interface DailyQuest {
   bonus: BonusKind;
   /** Tekrar ve yeni adımları bitti mi? */
   coreDone: boolean;
-  /** Çekirdek + pekiştirme bitti mi? */
+  /** "Gün tamam" için gereken kelime sayısı (0: yalnızca pekiştirme). */
+  minTarget: number;
+  /** Günün asgarisi tamam mı? ("Gün tamam") */
+  minDone: boolean;
+  /** Çekirdek + pekiştirme bitti mi? ("Tam görev") */
   completed: boolean;
+  /** Birikmiş tekrar yüzünden bugün yeni kelime durduruldu mu? */
+  newPaused: boolean;
+  /** Günlük tavanı aştığı için sonraki günlere kalan tekrar sayısı. */
+  reviewDeferred: number;
   stage: number;
   stageLearned: number;
   stageTotal: number;
@@ -322,6 +339,7 @@ export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
     // Hiç ayar satırı yoksa temiz kurulumdur: tanıtım gösterilir.
     // Var olan kullanıcılar tanıtıma zorlanmaz.
     onboarded: parseBool(map.get('onboarded'), rows.length > 0),
+    showStreak: parseBool(map.get('showStreak'), DEFAULT_SETTINGS.showStreak),
   };
 }
 
@@ -397,6 +415,8 @@ const DUE_TODAY_SQL = 'c.state <> 0 AND c.due < ? AND (c.last_review IS NULL OR 
 export const REVIEW_LIMIT = 60;
 /** Bir günde en fazla kaç yeni kart açılır (ayar ne olursa olsun üst sınır). */
 export const NEW_LIMIT = 30;
+/** "Gün tamam" için çalışılması gereken kelime sayısı (az ama devamlı). */
+export const MIN_DAILY = 10;
 
 /** Günün görev ilerlemesi için ham sayılar. */
 interface DayProgress {
@@ -410,6 +430,10 @@ interface DayProgress {
   newAvailable: number;
   /** Bugün çalışılıp kısa aralıkla yeniden vadesi gelmiş kartlar (görev dışı). */
   learningDue: number;
+  /** Günlük tavanı aştığı için sonraki günlere kalan tekrar sayısı. */
+  reviewDeferred: number;
+  /** Tekrar borcu varken yeni kelime açılmaz. */
+  newPaused: boolean;
 }
 
 async function getDayProgress(
@@ -453,14 +477,23 @@ async function getDayProgress(
     settings.stage,
   );
   const newDone = row?.newDone ?? 0;
+  const reviewDone = row?.reviewDone ?? 0;
+  const reviewRemaining = row?.reviewRemaining ?? 0;
+  // Geri dönüş modu: bugünkü tekrarlar günlük tavana sığmıyorsa fazlası
+  // sonraki günlere kalır ve borç büyümesin diye yeni kelime açılmaz.
+  const reviewSlots = Math.max(0, REVIEW_LIMIT - reviewDone);
+  const reviewDeferred = Math.max(0, reviewRemaining - reviewSlots);
+  const newPaused = reviewDeferred > 0;
   const newCap = Math.max(0, Math.min(settings.dailyNew, NEW_LIMIT));
-  const newAllowance = Math.max(0, newCap - newDone);
+  const newAllowance = newPaused ? 0 : Math.max(0, newCap - newDone);
   return {
-    reviewDone: row?.reviewDone ?? 0,
-    reviewRemaining: row?.reviewRemaining ?? 0,
+    reviewDone,
+    reviewRemaining,
     newDone,
     newAvailable: Math.min(newAllowance, (row?.pendingNew ?? 0) + (row?.freshNew ?? 0)),
     learningDue: row?.learningDue ?? 0,
+    reviewDeferred,
+    newPaused,
   };
 }
 
@@ -523,7 +556,8 @@ export async function drawNewItems(
 }
 
 /**
- * Günlük oturumu kurar: önce bugün sırası gelen tekrarlar, sonra bugün
+ * Günlük oturumu kurar: önce bugün sırası gelen tekrarlar (aralığına göre en
+ * çok geciken önce; tavanı aşanlar sonraki günlere kalır), sonra bugün
  * kısa aralıkla geri gelen kartlar, en son günlük kotaya göre yeni kelimeler.
  * Görev sayaçlarıyla (getDailyQuest) aynı tanımları kullanır.
  */
@@ -543,10 +577,11 @@ export async function buildSession(
              FROM user_cards c
              JOIN lemmas l ON l.id = c.lemma_id
             WHERE ${ACTIVE_CARD_SQL} AND ${DUE_TODAY_SQL}
-            ORDER BY c.due ASC
+            ORDER BY (julianday(?) - julianday(c.due)) / MAX(c.scheduled_days, 1) DESC, c.due ASC
             LIMIT ?`,
           endIso,
           startIso,
+          now.toISOString(),
           reviewSlots,
         )
       : [];
@@ -847,11 +882,13 @@ export async function getStats(
     introduced: counts?.introduced ?? 0,
     learned: counts?.learned ?? 0,
     // Oturumun göstereceği tekrar kartları (bugün sırası gelenler + kısa aralıkla dönenler)
-    due: Math.min(REVIEW_LIMIT, progress.reviewRemaining) + progress.learningDue,
+    due: progress.reviewRemaining - progress.reviewDeferred + progress.learningDue,
     newAvailable: progress.newAvailable,
     reviewedCoverage: normalize(coverage?.reviewed ?? 0, contentTotal),
     learnedCoverage: normalize(coverage?.learned ?? 0, contentTotal),
     streak: computeStreak(days.map((d) => d.day), now),
+    weekActive: weekActiveCount(days.map((d) => d.day), now),
+    daysSinceActive: daysSinceActive(days.map((d) => d.day), now),
     todayReviews: todayRow?.n ?? 0,
     totalReviews: totalRow?.n ?? 0,
     stageTotal: stageRow?.n ?? 0,
@@ -918,6 +955,9 @@ export async function getDailyQuest(
 
   const bonusDone = (row?.bonus_done ?? 0) === 1;
   const coreDone = reviewDone >= reviewTarget && newDone >= newTarget;
+  // "Gün tamam": az ama devamlı. Çalışılacak kelime yoksa pekiştirme turu yeter.
+  const minTarget = Math.min(MIN_DAILY, reviewTarget + newTarget);
+  const minDone = minTarget > 0 ? reviewDone + newDone >= minTarget : bonusDone;
 
   return {
     day,
@@ -928,7 +968,11 @@ export async function getDailyQuest(
     bonusDone,
     bonus: bonusKindFor(day),
     coreDone,
+    minTarget,
+    minDone,
     completed: coreDone && bonusDone,
+    newPaused: progress.newPaused,
+    reviewDeferred: progress.reviewDeferred,
     stage: tier.tier,
     stageLearned: tier.learned,
     stageTotal: tier.total,

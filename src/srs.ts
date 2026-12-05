@@ -107,20 +107,68 @@ export function formatInterval(due: Date, now: Date, lang: Lang): string {
   return lang === 'tr' ? `${(days / 365).toFixed(1)} yıl` : `${(days / 365).toFixed(1)} y`;
 }
 
-/** İki yerel gün anahtarının ardışıklığını hesaplar. */
+/** Bir takvim haftasında seriyi bozmadan kaçırılabilecek gün sayısı. */
+export const MISSES_PER_WEEK = 2;
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Haftanın Pazartesi gününün anahtarı (hafta Pazartesi başlar). */
+function weekKey(date: Date): string {
+  const d = startOfDay(date);
+  const offset = (d.getDay() + 6) % 7; // Pazartesi = 0
+  d.setDate(d.getDate() - offset);
+  return localDayKey(d);
+}
+
+/**
+ * Affedici gün serisi: aktif günleri sayar. Her takvim haftasında
+ * MISSES_PER_WEEK güne kadar boşluk seriyi bozmaz; bugün henüz çalışılmadıysa
+ * kaçırılmış sayılmaz. Tek bir hastalık/yolculuk günü seriyi sıfırlamaz.
+ */
 export function computeStreak(days: string[], today: Date = new Date()): number {
   const set = new Set(days);
-  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (!set.has(localDayKey(cursor))) {
-    cursor.setDate(cursor.getDate() - 1);
-    if (!set.has(localDayKey(cursor))) return 0;
-  }
+  if (set.size === 0) return 0;
+  const earliest = [...set].sort()[0];
+  const cursor = startOfDay(today);
+  const misses = new Map<string, number>();
   let streak = 0;
-  while (set.has(localDayKey(cursor))) {
-    streak += 1;
+  let first = true;
+  while (localDayKey(cursor) >= earliest) {
+    if (set.has(localDayKey(cursor))) {
+      streak += 1;
+    } else if (!first) {
+      const week = weekKey(cursor);
+      const used = (misses.get(week) ?? 0) + 1;
+      if (used > MISSES_PER_WEEK) break;
+      misses.set(week, used);
+    }
+    first = false;
     cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
+}
+
+/** Bu takvim haftasında (Pazartesi–Pazar) çalışılan gün sayısı. */
+export function weekActiveCount(days: string[], today: Date = new Date()): number {
+  const week = weekKey(today);
+  const set = new Set(days);
+  let count = 0;
+  for (const day of set) {
+    const [y, m, d] = day.split('-').map(Number);
+    if (weekKey(new Date(y, m - 1, d)) === week) count += 1;
+  }
+  return count;
+}
+
+/** Son aktif günden bu yana geçen gün sayısı; hiç aktivite yoksa null. */
+export function daysSinceActive(days: string[], today: Date = new Date()): number | null {
+  if (days.length === 0) return null;
+  const last = [...days].sort().at(-1) as string;
+  const [y, m, d] = last.split('-').map(Number);
+  const diff = startOfDay(today).getTime() - new Date(y, m - 1, d).getTime();
+  return Math.max(0, Math.round(diff / 86_400_000));
 }
 
 export function isNewCard(card: StoredCard): boolean {

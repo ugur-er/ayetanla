@@ -168,13 +168,31 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
         </View>
       </Card>
 
+      <SectionTitle>{t('stat_streak')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.rowBetween}>
+          <View style={{ flex: 1, paddingRight: spacing.md }}>
+            <Text style={styles.rowTitle}>{t('settings_show_streak')}</Text>
+            <Text style={styles.rowNote}>{t('settings_show_streak_note')}</Text>
+          </View>
+          <Switch
+            value={settings.showStreak}
+            onValueChange={(value) => updateSettings({ showStreak: value })}
+            trackColor={{ false: colors.border, true: colors.primarySoft }}
+            thumbColor={settings.showStreak ? colors.primary : '#F4F4F5'}
+          />
+        </View>
+      </Card>
+
       <SectionTitle>{t('settings_progress')}</SectionTitle>
       <Card style={styles.card}>
         <View style={styles.statGrid}>
           <SmallStat label={t('stat_introduced')} value={String(stats?.introduced ?? 0)} />
           <SmallStat label={t('stat_learned')} value={String(stats?.learned ?? 0)} />
           <SmallStat label={t('stat_total_reviews')} value={String(stats?.totalReviews ?? 0)} />
-          <SmallStat label={t('stat_streak')} value={`${stats?.streak ?? 0}`} />
+          {settings.showStreak ? (
+            <SmallStat label={t('stat_streak')} value={`${stats?.streak ?? 0}`} />
+          ) : null}
           <SmallStat
             label={t('coverage_reviewed')}
             value={formatPct(stats?.reviewedCoverage ?? 0)}

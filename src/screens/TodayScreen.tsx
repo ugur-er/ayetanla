@@ -112,6 +112,17 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
   const doneSteps = stepStates.filter(Boolean).length;
   const bonusLabel = t(`quest_bonus_${quest?.bonus ?? 'context'}`);
   const stageNext = nextStage(settings.stage);
+  // Üç günden uzun aradan sonra suçlamadan, sakin bir karşılama.
+  const welcomeBack = (stats?.daysSinceActive ?? 0) >= 3 && !(quest?.minDone ?? false);
+  const heroHint = !quest
+    ? ''
+    : quest.completed
+      ? t('quest_done_body')
+      : quest.minDone
+        ? t('quest_min_done')
+        : quest.minTarget > 0
+          ? t('quest_hint', { n: quest.minTarget })
+          : t('quest_hint_bonus_only');
   const stagePct =
     (quest?.stageTotal ?? 0) > 0 ? (quest?.stageLearned ?? 0) / (quest?.stageTotal ?? 1) : 0;
 
@@ -132,11 +143,15 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
       <View style={styles.hero}>
         <View style={styles.questTop}>
           <Text style={styles.heroLabel}>{t('quest_label')}</Text>
-          <View style={styles.questStreak}>
-            <Ionicons name="flame-outline" size={13} color="#F2D9A6" />
-            <Text style={styles.questStreakText}>{t('quest_streak', { n: stats?.streak ?? 0 })}</Text>
-          </View>
+          {settings.showStreak ? (
+            <View style={styles.questStreak}>
+              <Ionicons name="calendar-outline" size={13} color="#F2D9A6" />
+              <Text style={styles.questStreakText}>{t('quest_week', { n: stats?.weekActive ?? 0 })}</Text>
+            </View>
+          ) : null}
         </View>
+
+        {welcomeBack ? <Text style={styles.heroNote}>{t('welcome_back')}</Text> : null}
 
         <View style={styles.questSteps}>
           <QuestStep
@@ -151,9 +166,11 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
           <QuestStep
             label={t('quest_step_new')}
             detail={
-              quest?.newTarget
-                ? `${Math.min(quest.newDone, quest.newTarget)} / ${quest.newTarget}`
-                : t('quest_none')
+              quest?.newPaused && !quest.newDone
+                ? t('quest_new_paused')
+                : quest?.newTarget
+                  ? `${Math.min(quest.newDone, quest.newTarget)} / ${quest.newTarget}`
+                  : t('quest_none')
             }
             done={newStepDone}
           />
@@ -163,6 +180,10 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
             done={quest?.bonusDone ?? false}
           />
         </View>
+
+        {quest?.newPaused ? (
+          <Text style={styles.heroNote}>{t('quest_backlog_note', { n: quest.reviewDeferred })}</Text>
+        ) : null}
 
         <View style={styles.heroProgress}>
           <View style={styles.progressRow}>
@@ -204,8 +225,8 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
             </Text>
           </Pressable>
         )}
-        <Text style={styles.heroHint}>
-          {quest?.completed ? t('quest_done_body') : t('quest_hint')}
+        <Text style={[styles.heroHint, quest?.minDone && !quest.completed && styles.heroHintDone]}>
+          {heroHint}
         </Text>
       </View>
 
@@ -250,7 +271,9 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
 
       <View style={styles.statsRow}>
         <StatBox label={t('stat_learned')} value={String(stats?.learned ?? 0)} icon="sparkles-outline" />
-        <StatBox label={t('stat_streak')} value={`${stats?.streak ?? 0}`} icon="flame-outline" />
+        {settings.showStreak ? (
+          <StatBox label={t('stat_streak')} value={`${stats?.streak ?? 0}`} icon="flame-outline" />
+        ) : null}
       </View>
 
       <View style={styles.coverageCard}>
@@ -617,6 +640,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     textAlign: 'center',
+  },
+  heroHintDone: {
+    color: '#F2D9A6',
+    fontWeight: '700',
+  },
+  heroNote: {
+    marginTop: spacing.sm,
+    color: '#E7F0E7',
+    fontSize: 12,
+    lineHeight: 17,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    overflow: 'hidden',
   },
   heroButtonDone: {
     backgroundColor: 'rgba(255,255,255,0.9)',

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { buildSession, type StudyItem } from '../db';
+import { buildSession, getDailyQuest, type StudyItem } from '../db';
 import { useAppSettings } from '../context/settings';
 import { Loading } from '../components/ui';
 import { ReviewScreen } from '../screens/ReviewScreen';
@@ -18,14 +18,24 @@ export default function ReviewRoute() {
   const { t } = useI18n();
   const { settings } = useAppSettings();
   const [items, setItems] = useState<StudyItem[] | null>(null);
+  const [minRemaining, setMinRemaining] = useState(0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    buildSession(db, settings)
-      .then((session) => {
-        if (alive) setItems(session);
+    (async () => {
+      // "Gün tamam" eşiğine kaç kelime kaldığını oturumdan önce hesapla.
+      const quest = await getDailyQuest(db, settings);
+      const session = await buildSession(db, settings);
+      return { quest, session };
+    })()
+      .then(({ quest, session }) => {
+        if (!alive) return;
+        setMinRemaining(
+          quest.minTarget > 0 ? Math.max(0, quest.minTarget - quest.reviewDone - quest.newDone) : 0,
+        );
+        setItems(session);
       })
       .catch((error) => {
         // Hata yutulursa ekran sonsuza dek "Hazırlanıyor" kalıyordu.
@@ -81,7 +91,9 @@ export default function ReviewRoute() {
     );
   }
 
-  return <ReviewScreen items={items} settings={settings} onClose={close} />;
+  return (
+    <ReviewScreen items={items} settings={settings} minRemaining={minRemaining} onClose={close} />
+  );
 }
 
 const styles = StyleSheet.create({

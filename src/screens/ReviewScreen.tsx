@@ -21,6 +21,8 @@ import { categoryLabel } from '../labels';
 type Props = {
   items: StudyItem[];
   settings: Settings;
+  /** Bu oturumda "Gün tamam" için kaç kart puanlanmalı (0: gösterme). */
+  minRemaining?: number;
   onClose: () => void;
 };
 
@@ -39,7 +41,19 @@ function splitVerse(text: string, surface: string): [string, string, string] | n
   return [text.slice(0, idx), word, text.slice(idx + word.length)];
 }
 
-export function ReviewScreen({ items, settings, onClose }: Props) {
+/**
+ * Kart puanlanınca günün görev sayacını artırır mı? Yeni kelimeler ve bugün
+ * henüz tekrarlanmamış kartlar sayılır; bugün çalışılıp kısa aralıkla geri
+ * gelen kartlar ek pratiktir.
+ */
+function countsForQuest(item: StudyItem): boolean {
+  if (item.isNew || !item.card.last_review) return true;
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return item.card.last_review < startOfDay.toISOString();
+}
+
+export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Props) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -52,6 +66,8 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
   const [reviewedCount, setReviewedCount] = useState(0);
   const [learnedCount, setLearnedCount] = useState(0);
   const [gradedIds, setGradedIds] = useState<Set<string>>(() => new Set());
+  const [milestone, setMilestone] = useState(false);
+  const [questGraded, setQuestGraded] = useState(0);
 
   const item = sessionItems[index];
   const isGraded = item ? gradedIds.has(item.lemma.id) : false;
@@ -100,8 +116,18 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
     setBusy(true);
     try {
       await applyGrade(db, item.card, rating, new Date());
+      const counts = !gradedIds.has(item.lemma.id) && countsForQuest(item);
       setGradedIds((prev) => new Set(prev).add(item.lemma.id));
       setReviewedCount((count) => count + 1);
+      if (counts) {
+        const next = questGraded + 1;
+        setQuestGraded(next);
+        // Günün asgarisine ulaşıldı: oturum sürüyorsa kısa ve sakin bir not.
+        if (minRemaining > 0 && next === minRemaining && index + 1 < sessionItems.length) {
+          setMilestone(true);
+          setTimeout(() => setMilestone(false), 4000);
+        }
+      }
       if (index + 1 >= sessionItems.length) {
         setDone(true);
       } else {
@@ -209,6 +235,13 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
           <ProgressBar value={(index + (revealed ? 0.5 : 0)) / sessionItems.length} />
         </View>
       </View>
+
+      {milestone ? (
+        <View style={styles.milestone}>
+          <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+          <Text style={styles.milestoneText}>{t('review_min_reached')}</Text>
+        </View>
+      ) : null}
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => setRevealed(true)} style={styles.card}>
@@ -345,6 +378,22 @@ const styles = StyleSheet.create({
   },
   navButtonDisabled: {
     opacity: 0.3,
+  },
+  milestone: {
+    marginTop: spacing.sm,
+    marginHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+  },
+  milestoneText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
   },
   progressWrap: {
     flex: 1,
