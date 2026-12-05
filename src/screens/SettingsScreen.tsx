@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { colors, radius, spacing } from '../theme';
 import { Card, ConfirmModal, SectionTitle } from '../components/ui';
 import { getContentCounts, getContentVersion, getStats, resetProgress, type Settings, type Stats } from '../db';
 import { STAGES, stageLabelKey } from '../stages';
+import { ANDROID_APK_URL, apkDownloadMode } from '../app-download';
 
 type Props = {
   settings: Settings;
@@ -21,6 +22,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
   const [version, setVersion] = useState<string>('');
   const [counts, setCounts] = useState<{ lemmas: number; roots: number; verses: number } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [apkMode] = useState(apkDownloadMode);
 
   const load = async () => {
     const [s, v, c] = await Promise.all([
@@ -81,6 +83,35 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
           })}
         </View>
       </Card>
+
+      {apkMode !== 'hidden' ? (
+        <>
+          <SectionTitle>{t('settings_android_title')}</SectionTitle>
+          <Card style={styles.card}>
+            <View style={styles.apkRow}>
+              <View style={styles.apkIcon}>
+                <Ionicons name="logo-android" size={20} color={colors.primary} />
+              </View>
+              <Text style={[styles.rowNote, styles.apkBody]}>{t('settings_android_body')}</Text>
+            </View>
+            {apkMode === 'download' ? (
+              <>
+                <Pressable
+                  onPress={() => void Linking.openURL(ANDROID_APK_URL)}
+                  accessibilityRole="link"
+                  style={({ pressed }) => [styles.apkButton, { opacity: pressed ? 0.85 : 1 }]}
+                >
+                  <Ionicons name="download-outline" size={16} color={colors.white} />
+                  <Text style={styles.apkButtonText}>{t('settings_android_button')}</Text>
+                </Pressable>
+                <Text style={styles.rowNote}>{t('settings_android_install_note')}</Text>
+              </>
+            ) : (
+              <Text style={styles.rowNote}>{t('settings_android_ios_note')}</Text>
+            )}
+          </Card>
+        </>
+      ) : null}
 
       <SectionTitle>{t('settings_daily')}</SectionTitle>
       <Card style={styles.card}>
@@ -335,6 +366,39 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textMuted,
     textAlign: 'center',
+  },
+  apkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  apkIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  apkBody: {
+    flex: 1,
+    marginTop: 0,
+  },
+  apkButton: {
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+  },
+  apkButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.white,
   },
   resetButton: {
     marginTop: spacing.lg,

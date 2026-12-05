@@ -302,6 +302,11 @@ const tr: Dict = {
 
   settings_title: 'Ayarlar',
   settings_language: 'Dil',
+  settings_android_title: 'Android uygulaması',
+  settings_android_body: 'Suffa\'yı telefonuna uygulama olarak kur; internet olmadan da çalışır.',
+  settings_android_button: 'APK indir',
+  settings_android_install_note: 'İndirdikten sonra dosyayı aç. Telefonun izin isterse “bilinmeyen kaynaklardan yükleme”ye izin ver. Web\'deki ilerlemen uygulamaya taşınmaz.',
+  settings_android_ios_note: 'Uygulama şimdilik yalnızca Android için. iPhone ve iPad\'de web sürümünü kullanmaya devam edebilirsin.',
   settings_daily: 'Günlük yeni kelime',
   settings_stage: 'Müfredat kademesi',
   settings_stage_100: 'İlk 100',
@@ -623,6 +628,11 @@ const en: Dict = {
 
   settings_title: 'Settings',
   settings_language: 'Language',
+  settings_android_title: 'Android app',
+  settings_android_body: 'Install Suffa on your phone as an app; it also works offline.',
+  settings_android_button: 'Download APK',
+  settings_android_install_note: 'Open the file after downloading. If your phone asks, allow installing from unknown sources. Progress from the web version does not carry over to the app.',
+  settings_android_ios_note: 'The app is Android-only for now. On iPhone and iPad you can keep using the web version.',
   settings_daily: 'New words per day',
   settings_stage: 'Curriculum stage',
   settings_stage_100: 'First 100',

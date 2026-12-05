@@ -23,6 +23,22 @@ Android paketi için derleme kontrolü:
 npx expo export --platform android
 ```
 
+## Android APK
+
+Android uygulaması: **https://github.com/ugur-er/suffa/releases/latest/download/suffa.apk**
+(web sürümünde Ayarlar → Android uygulaması → APK indir).
+
+`main` dalına uygulama kodunu değiştiren her push, `.github/workflows/android-apk.yml`
+ile imzalı bir release APK derler ve `android-<n>` etiketli GitHub Release olarak
+yayınlar (en son sürüm "latest").
+
+- İmza: `plugins/withReleaseSigning.js`; anahtar GitHub Secrets'ta
+  (`SUFFA_KEYSTORE_BASE64`, `SUFFA_KEYSTORE_PASSWORD`, `SUFFA_KEY_ALIAS`).
+  Secrets yoksa (yerel derleme) Expo'nun debug imzası kullanılır.
+- versionCode: `app.config.js`, CI çalıştırma numarası (`SUFFA_VERSION_CODE`).
+- **Anahtarı kaybetme:** farklı anahtarla imzalanan APK eski kurulumun üzerine
+  kurulamaz. Anahtarın yedeği repo dışında saklanır.
+
 ## Web dağıtımı
 
 `main` dalına yapılan her push, GitHub Actions ile web sürümünü derler ve GitHub Pages'e yayınlar (`.github/workflows/deploy-web.yml`).
