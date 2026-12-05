@@ -213,6 +213,7 @@ export async function initUserSchema(db: SQLiteDatabase): Promise<void> {
       state INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_reviews_day ON reviews(day);
+    CREATE INDEX IF NOT EXISTS idx_reviews_lemma_day ON reviews(lemma_id, day);
     CREATE TABLE IF NOT EXISTS user_learned (
       lemma_id TEXT PRIMARY KEY,
       learned_at TEXT NOT NULL
@@ -373,53 +374,133 @@ function toStudyItem(row: SessionRow): StudyItem {
   return { lemma, card, isNew: isNewCard(card) };
 }
 
-async function countCreatedToday(db: SQLiteDatabase, day: string): Promise<number> {
-  // Yalnızca bugün açılıp fiilen çalışılmış kartlar kotayı tüketir;
-  // okuma ekranından eklenen ama henüz çalışılmamış kartlar sayılmaz.
-  const row = await db.getFirstAsync<{ n: number }>(
-    'SELECT COUNT(*) AS n FROM user_cards WHERE created_day = ? AND reps > 0',
-    day,
-  );
-  return row?.n ?? 0;
+/** Yerel günün başlangıcı ve bitişi (ISO, UTC) ile gün anahtarı. */
+function dayBounds(now: Date): { day: string; startIso: string; endIso: string } {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return { day: localDayKey(now), startIso: start.toISOString(), endIso: end.toISOString() };
 }
+
+/** Kart desteden çıkarılmamış ve edat/zamir değil. (c ve l takma adları) */
+const ACTIVE_CARD_SQL =
+  'l.is_function = 0 AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)';
+
+/**
+ * Bugün tekrar sırası gelen, daha önce çalışılmış ve bugün henüz
+ * tekrarlanmamış kart. Parametreler: gün sonu ISO, gün başı ISO.
+ * Gün içinde saati gelen kartlar da sabah listeye girer; böylece görev
+ * hedefi gün içinde kendiliğinden büyümez.
+ */
+const DUE_TODAY_SQL = 'c.state <> 0 AND c.due < ? AND (c.last_review IS NULL OR c.last_review < ?)';
 
 /** Bir oturumda en fazla kaç vadesi gelmiş kart tekrar edilir. */
 export const REVIEW_LIMIT = 60;
 /** Bir günde en fazla kaç yeni kart açılır (ayar ne olursa olsun üst sınır). */
 export const NEW_LIMIT = 30;
 
-/**
- * Günlük oturumu kurar: önce vadesi gelmiş kartlar, sonra günlük kotaya göre yeni lemmalar.
- * Yeni lemmalar kademe sınırına (rank <= stage) ve frekansa göre seçilir.
- */
-export async function buildSession(
+/** Günün görev ilerlemesi için ham sayılar. */
+interface DayProgress {
+  /** Bugün tekrar edilen (ilk kez bugünden önce çalışılmış) farklı kelime. */
+  reviewDone: number;
+  /** Bugün tekrar sırası gelen ve henüz tekrarlanmamış kart. */
+  reviewRemaining: number;
+  /** Bugün ilk kez çalışılan farklı kelime. */
+  newDone: number;
+  /** Bugün daha açılabilecek yeni kelime (kota ve havuz sınırlı). */
+  newAvailable: number;
+  /** Bugün çalışılıp kısa aralıkla yeniden vadesi gelmiş kartlar (görev dışı). */
+  learningDue: number;
+}
+
+async function getDayProgress(
   db: SQLiteDatabase,
-  settings: Settings,
-  now: Date = new Date(),
-): Promise<StudyItem[]> {
-  const nowIso = now.toISOString();
-  const dueRows = await db.getAllAsync<SessionRow>(
-    `SELECT l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
+  settings: Pick<Settings, 'dailyNew' | 'stage'>,
+  now: Date,
+): Promise<DayProgress> {
+  const { day, startIso, endIso } = dayBounds(now);
+  const row = await db.getFirstAsync<{
+    reviewDone: number;
+    newDone: number;
+    reviewRemaining: number;
+    learningDue: number;
+    pendingNew: number;
+    freshNew: number;
+  }>(
+    `SELECT
+       (SELECT COUNT(DISTINCT r.lemma_id) FROM reviews r JOIN lemmas l ON l.id = r.lemma_id
+         WHERE r.day = ? AND l.is_function = 0
+           AND EXISTS (SELECT 1 FROM reviews p WHERE p.lemma_id = r.lemma_id AND p.day < ?)) AS reviewDone,
+       (SELECT COUNT(DISTINCT r.lemma_id) FROM reviews r JOIN lemmas l ON l.id = r.lemma_id
+         WHERE r.day = ? AND l.is_function = 0
+           AND NOT EXISTS (SELECT 1 FROM reviews p WHERE p.lemma_id = r.lemma_id AND p.day < ?)) AS newDone,
+       (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
+         WHERE ${ACTIVE_CARD_SQL} AND ${DUE_TODAY_SQL}) AS reviewRemaining,
+       (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
+         WHERE ${ACTIVE_CARD_SQL} AND c.state <> 0 AND c.due <= ? AND c.last_review >= ?) AS learningDue,
+       (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
+         WHERE ${ACTIVE_CARD_SQL} AND c.state = 0) AS pendingNew,
+       (SELECT COUNT(*) FROM lemmas l LEFT JOIN user_cards c ON c.lemma_id = l.id
+         WHERE l.rank <= ? AND l.is_function = 0 AND c.lemma_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)) AS freshNew`,
+    day,
+    day,
+    day,
+    day,
+    endIso,
+    startIso,
+    now.toISOString(),
+    startIso,
+    settings.stage,
+  );
+  const newDone = row?.newDone ?? 0;
+  const newCap = Math.max(0, Math.min(settings.dailyNew, NEW_LIMIT));
+  const newAllowance = Math.max(0, newCap - newDone);
+  return {
+    reviewDone: row?.reviewDone ?? 0,
+    reviewRemaining: row?.reviewRemaining ?? 0,
+    newDone,
+    newAvailable: Math.min(newAllowance, (row?.pendingNew ?? 0) + (row?.freshNew ?? 0)),
+    learningDue: row?.learningDue ?? 0,
+  };
+}
+
+const SESSION_COLUMNS = `l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
             l.occurrences, l.coverage_pct, l.meaning_tr, l.meaning_en, l.is_function,
             c.lemma_id, c.due, c.stability, c.difficulty, c.scheduled_days,
-            c.reps, c.lapses, c.learning_steps, c.state, c.last_review, c.created_at, c.created_day
+            c.reps, c.lapses, c.learning_steps, c.state, c.last_review, c.created_at, c.created_day`;
+
+/**
+ * Yeni kelime kartları çeker: önce destede bekleyen hiç çalışılmamış kartlar
+ * (okuma ekranından eklenenler, yarım kalan oturumlar), sonra kademeden
+ * sıradaki kelimeler. Bekleyen kartlar yeniden kullanıldığı için oturum her
+ * açıldığında desteye yeni kart eklenmez.
+ */
+export async function drawNewItems(
+  db: SQLiteDatabase,
+  settings: Pick<Settings, 'stage'>,
+  count: number,
+  now: Date = new Date(),
+  excludeIds: string[] = [],
+): Promise<StudyItem[]> {
+  if (count <= 0) return [];
+  const exclude = excludeIds.length
+    ? `AND c.lemma_id NOT IN (${excludeIds.map(() => '?').join(',')})`
+    : '';
+  const pending = await db.getAllAsync<SessionRow>(
+    `SELECT ${SESSION_COLUMNS}
        FROM user_cards c
        JOIN lemmas l ON l.id = c.lemma_id
-      WHERE c.due <= ?
-        AND l.is_function = 0
-        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)
-      ORDER BY (c.state = 0) ASC, c.due ASC
-      LIMIT ${REVIEW_LIMIT}`,
-    nowIso,
+      WHERE c.state = 0 AND ${ACTIVE_CARD_SQL} ${exclude}
+      ORDER BY c.created_at ASC, l.rank ASC
+      LIMIT ?`,
+    ...excludeIds,
+    count,
   );
+  const items: StudyItem[] = pending.map(toStudyItem);
 
-  const items: StudyItem[] = dueRows.map(toStudyItem);
-
-  const createdToday = await countCreatedToday(db, localDayKey(now));
-  const allowance = Math.max(0, Math.min(settings.dailyNew - createdToday, NEW_LIMIT));
-
-  if (allowance > 0) {
-    const newLemmas = await db.getAllAsync<LemmaRow>(
+  const missing = count - items.length;
+  if (missing > 0) {
+    const fresh = await db.getAllAsync<LemmaRow>(
       `SELECT l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.pos_tr, l.pos_en,
               l.occurrences, l.coverage_pct, l.meaning_tr, l.meaning_en, l.is_function
          FROM lemmas l
@@ -430,17 +511,60 @@ export async function buildSession(
         ORDER BY l.rank ASC
         LIMIT ?`,
       settings.stage,
-      allowance,
+      missing,
     );
-
-    for (const lemma of newLemmas) {
+    for (const lemma of fresh) {
       const card = createStoredCard(lemma.id, now);
       await insertCard(db, card);
       items.push({ lemma, card, isNew: true });
     }
   }
-
   return items;
+}
+
+/**
+ * Günlük oturumu kurar: önce bugün sırası gelen tekrarlar, sonra bugün
+ * kısa aralıkla geri gelen kartlar, en son günlük kotaya göre yeni kelimeler.
+ * Görev sayaçlarıyla (getDailyQuest) aynı tanımları kullanır.
+ */
+export async function buildSession(
+  db: SQLiteDatabase,
+  settings: Settings,
+  now: Date = new Date(),
+): Promise<StudyItem[]> {
+  const { startIso, endIso } = dayBounds(now);
+  const progress = await getDayProgress(db, settings, now);
+  const reviewSlots = Math.max(0, REVIEW_LIMIT - progress.reviewDone);
+
+  const reviewRows =
+    reviewSlots > 0
+      ? await db.getAllAsync<SessionRow>(
+          `SELECT ${SESSION_COLUMNS}
+             FROM user_cards c
+             JOIN lemmas l ON l.id = c.lemma_id
+            WHERE ${ACTIVE_CARD_SQL} AND ${DUE_TODAY_SQL}
+            ORDER BY c.due ASC
+            LIMIT ?`,
+          endIso,
+          startIso,
+          reviewSlots,
+        )
+      : [];
+  const learningRows = await db.getAllAsync<SessionRow>(
+    `SELECT ${SESSION_COLUMNS}
+       FROM user_cards c
+       JOIN lemmas l ON l.id = c.lemma_id
+      WHERE ${ACTIVE_CARD_SQL} AND c.state <> 0 AND c.due <= ? AND c.last_review >= ?
+      ORDER BY c.due ASC
+      LIMIT ?`,
+    now.toISOString(),
+    startIso,
+    REVIEW_LIMIT,
+  );
+
+  const items: StudyItem[] = [...reviewRows, ...learningRows].map(toStudyItem);
+  const newItems = await drawNewItems(db, settings, progress.newAvailable, now);
+  return [...items, ...newItems];
 }
 
 export async function applyGrade(db: SQLiteDatabase, card: StoredCard, rating: Grade, now: Date = new Date()): Promise<StoredCard> {
@@ -665,7 +789,6 @@ export async function getStats(
   stage: number,
   now: Date = new Date(),
 ): Promise<Stats> {
-  const nowIso = now.toISOString();
   const today = localDayKey(now);
   const counts = await db.getFirstAsync<{ introduced: number; learned: number }>(
     `SELECT COUNT(*) AS introduced,
@@ -677,14 +800,7 @@ export async function getStats(
       WHERE l.is_function = 0
         AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)`,
   );
-  const due = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM user_cards c
-       JOIN lemmas l ON l.id = c.lemma_id
-      WHERE c.due <= ?
-        AND l.is_function = 0
-        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)`,
-    nowIso,
-  );
+  const progress = await getDayProgress(db, { dailyNew, stage }, now);
   const coverage = await db.getFirstAsync<{
     reviewed: number;
     learned: number;
@@ -723,21 +839,6 @@ export async function getStats(
   const totalRow = await db.getFirstAsync<{ n: number }>(
     `SELECT COUNT(*) AS n FROM reviews r JOIN lemmas l ON l.id = r.lemma_id WHERE l.is_function = 0`,
   );
-  const createdRow = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
-      WHERE c.created_day = ? AND l.is_function = 0 AND c.reps > 0`,
-    today,
-  );
-  const remainingRow = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n
-       FROM lemmas l
-       LEFT JOIN user_cards c ON c.lemma_id = l.id
-      WHERE l.rank <= ? AND l.is_function = 0 AND c.lemma_id IS NULL
-        AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)`,
-    stage,
-  );
-  const newAllowance = Math.max(0, dailyNew - (createdRow?.n ?? 0));
-
   const contentTotal = coverage?.contentTotal ?? 0;
   const functionTotal = coverage?.functionTotal ?? 0;
   const normalize = (value: number, total: number) => (total > 0 ? (100 * value) / total : 0);
@@ -745,8 +846,9 @@ export async function getStats(
   return {
     introduced: counts?.introduced ?? 0,
     learned: counts?.learned ?? 0,
-    due: due?.n ?? 0,
-    newAvailable: Math.min(newAllowance, remainingRow?.n ?? 0),
+    // Oturumun göstereceği tekrar kartları (bugün sırası gelenler + kısa aralıkla dönenler)
+    due: Math.min(REVIEW_LIMIT, progress.reviewRemaining) + progress.learningDue,
+    newAvailable: progress.newAvailable,
     reviewedCoverage: normalize(coverage?.reviewed ?? 0, contentTotal),
     learnedCoverage: normalize(coverage?.learned ?? 0, contentTotal),
     streak: computeStreak(days.map((d) => d.day), now),
@@ -778,8 +880,11 @@ function bonusKindFor(day: string): BonusKind {
 }
 
 /**
- * Günün görevini döndürür. Hedefler gün içinde küçülmez; hedefin altında
- * kalınmışsa (ör. kota gün ortasında kullanılmışsa) yukarı doğru onarılır.
+ * Günün görevini döndürür. Sayaçlar her seferinde gerçek verilerden
+ * hesaplanır: tekrar adımı bugün sırası gelen kartları, yeni kelime adımı
+ * bugün ilk kez çalışılan kelimeleri sayar. "Tekrar" puanıyla aynı kartın
+ * yeniden gösterilmesi sayacı şişirmez; kısa aralıkla geri dönen kartlar
+ * tamamlanmış görevi yeniden açmaz.
  */
 export async function getDailyQuest(
   db: SQLiteDatabase,
@@ -787,50 +892,24 @@ export async function getDailyQuest(
   now: Date = new Date(),
 ): Promise<DailyQuest> {
   const day = localDayKey(now);
-  const stats = await getStats(db, settings.dailyNew, settings.stage, now);
-
+  const progress = await getDayProgress(db, settings, now);
   const row = await db.getFirstAsync<QuestRow>(
     'SELECT day, review_target, new_target, bonus_done FROM user_quests WHERE day = ?',
     day,
   );
-  const reviewedRow = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM reviews r
-       JOIN lemmas l ON l.id = r.lemma_id
-      WHERE r.day = ? AND l.is_function = 0`,
-    day,
-  );
-  const createdRow = await db.getFirstAsync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM user_cards c
-       JOIN lemmas l ON l.id = c.lemma_id
-      WHERE c.created_day = ? AND l.is_function = 0 AND c.reps > 0`,
-    day,
-  );
   const tier = await getTierProgress(db, settings.stage);
 
-  const reviewDone = reviewedRow?.n ?? 0;
-  const newDone = createdRow?.n ?? 0;
+  const reviewTarget = Math.min(REVIEW_LIMIT, progress.reviewDone + progress.reviewRemaining);
+  const newCap = Math.max(0, Math.min(settings.dailyNew, NEW_LIMIT));
+  const newTarget = Math.min(newCap, progress.newDone + progress.newAvailable);
+  const reviewDone = progress.reviewDone;
+  const newDone = progress.newDone;
 
-  // Hedefler gün içinde küçülmesin. Gün ilk kez açıldığında kotanın bir
-  // kısmı çoktan kullanılmış olabilir; o yüzden hedef "kalan" değil,
-  // "günün toplam hedefi" olarak hesaplanır.
-  const desiredReview = Math.min(REVIEW_LIMIT, stats.due + reviewDone);
-  const desiredNew = Math.min(NEW_LIMIT, settings.dailyNew, stats.newAvailable + newDone);
-
-  const storedReview = row?.review_target ?? 0;
-  const storedNew = row?.new_target ?? 0;
-  const reviewTarget = Math.max(storedReview, desiredReview);
-  const newTarget = Math.max(storedNew, desiredNew);
-
-  if (row && (reviewTarget !== storedReview || newTarget !== storedNew)) {
+  if (!row || row.review_target !== reviewTarget || row.new_target !== newTarget) {
+    // Yalnızca geçmiş kaydı için saklanır; hesaplamada kullanılmaz.
     await db.runAsync(
-      'UPDATE user_quests SET review_target = ?, new_target = ? WHERE day = ?',
-      reviewTarget,
-      newTarget,
-      day,
-    );
-  } else if (!row) {
-    await db.runAsync(
-      'INSERT OR IGNORE INTO user_quests(day, review_target, new_target) VALUES(?, ?, ?)',
+      `INSERT INTO user_quests(day, review_target, new_target) VALUES(?, ?, ?)
+       ON CONFLICT(day) DO UPDATE SET review_target = excluded.review_target, new_target = excluded.new_target`,
       day,
       reviewTarget,
       newTarget,

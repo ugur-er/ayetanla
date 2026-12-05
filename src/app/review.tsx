@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -18,24 +18,53 @@ export default function ReviewRoute() {
   const { t } = useI18n();
   const { settings } = useAppSettings();
   const [items, setItems] = useState<StudyItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    buildSession(db, settings).then((session) => {
-      if (alive) setItems(session);
-    });
+    buildSession(db, settings)
+      .then((session) => {
+        if (alive) setItems(session);
+      })
+      .catch((error) => {
+        // Hata yutulursa ekran sonsuza dek "Hazırlanıyor" kalıyordu.
+        console.error('Tekrar oturumu hazırlanamadı:', error);
+        if (alive) setFailed(true);
+      });
     return () => {
       alive = false;
     };
+    // Ayarlar oturum açılırken bir kez okunur; oturum ortasında yeniden kurulmaz.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db]);
+  }, [db, attempt]);
 
-  if (!items) return <Loading label={t('loading_preparing')} />;
-
-  const close = () => {
+  const close = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
-  };
+  }, [router]);
+
+  if (failed) {
+    return (
+      <View style={[styles.emptyWrap, { paddingTop: insets.top + spacing.xxl }]}>
+        <Text style={styles.emptyTitle}>{t('error_title')}</Text>
+        <Text
+          onPress={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+          style={styles.backLink}
+        >
+          {t('retry')}
+        </Text>
+        <Text onPress={close} style={[styles.backLink, styles.secondaryLink]}>
+          {t('back_home')}
+        </Text>
+      </View>
+    );
+  }
+
+  if (!items) return <Loading label={t('loading_preparing')} />;
 
   if (items.length === 0) {
     return (
@@ -94,5 +123,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.primarySoft,
     overflow: 'hidden',
+  },
+  secondaryLink: {
+    marginTop: spacing.sm,
+    backgroundColor: 'transparent',
   },
 });

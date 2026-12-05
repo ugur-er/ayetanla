@@ -70,7 +70,9 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      load().catch((error) => {
+        console.error('Bugün ekranı yüklenemedi:', error);
+      });
     }, [load]),
   );
 

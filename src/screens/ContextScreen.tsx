@@ -106,19 +106,26 @@ export function ContextScreen({ settings, onRoundComplete }: Props) {
     setLoading(true);
     setNoWords(false);
     setMode(nextMode);
-    const loaded =
-      nextMode === 'ar'
-        ? (await buildContextQuestions(db, lang, settings.stage, 10)).map((question) =>
-            toArabicItem(question, lang),
-          )
-        : (await buildReverseContextQuestions(db, lang, settings.stage, 10)).map(toReverseItem);
-    setItems(loaded);
-    setIndex(0);
-    setSelected(null);
-    setScore(0);
-    setNoWords(loaded.length === 0);
-    setPhase(loaded.length > 0 ? 'playing' : 'intro');
-    setLoading(false);
+    try {
+      const loaded =
+        nextMode === 'ar'
+          ? (await buildContextQuestions(db, lang, settings.stage, 10)).map((question) =>
+              toArabicItem(question, lang),
+            )
+          : (await buildReverseContextQuestions(db, lang, settings.stage, 10)).map(toReverseItem);
+      setItems(loaded);
+      setIndex(0);
+      setSelected(null);
+      setScore(0);
+      setNoWords(loaded.length === 0);
+      setPhase(loaded.length > 0 ? 'playing' : 'intro');
+    } catch (error) {
+      console.error('Tur hazırlanamadı:', error);
+      setNoWords(true);
+      setPhase('intro');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const choose = (option: string) => {

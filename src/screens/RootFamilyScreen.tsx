@@ -157,14 +157,21 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete }: Props) 
   const start = async () => {
     setLoading(true);
     setNoWords(false);
-    const loaded = await buildRootQuestions(db, lang, settings.stage, 10);
-    setQuestions(loaded);
-    setIndex(0);
-    setSelected(null);
-    setScore(0);
-    setNoWords(loaded.length === 0);
-    setPhase(loaded.length > 0 ? 'playing' : 'intro');
-    setLoading(false);
+    try {
+      const loaded = await buildRootQuestions(db, lang, settings.stage, 10);
+      setQuestions(loaded);
+      setIndex(0);
+      setSelected(null);
+      setScore(0);
+      setNoWords(loaded.length === 0);
+      setPhase(loaded.length > 0 ? 'playing' : 'intro');
+    } catch (error) {
+      console.error('Tur hazırlanamadı:', error);
+      setNoWords(true);
+      setPhase('intro');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const choose = (option: string) => {

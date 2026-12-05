@@ -14,7 +14,8 @@ export default function TodayRoute() {
   }
 
   const startBonus = (kind: BonusKind) => {
-    if (kind === 'context') router.push({ pathname: '/context', params: { quest: '1' } });
+    if (kind === 'context')
+      router.push({ pathname: '/context', params: { quest: '1', nonce: String(Date.now()) } });
     else if (kind === 'roots') router.push({ pathname: '/roots', params: { quest: '1' } });
     else router.push({ pathname: '/functions', params: { quest: '1' } });
   };
@@ -32,7 +33,9 @@ export default function TodayRoute() {
         )
       }
       onOpenCards={() => router.push('/cards')}
-      onOpenContext={() => router.push({ pathname: '/context', params: { quest: '0' } })}
+      onOpenContext={() =>
+        router.push({ pathname: '/context', params: { quest: '0', nonce: String(Date.now()) } })
+      }
       onOpenRoots={() => router.push({ pathname: '/roots', params: { quest: '0' } })}
       onOpenFunctions={() => router.push({ pathname: '/functions', params: { quest: '0' } })}
     />

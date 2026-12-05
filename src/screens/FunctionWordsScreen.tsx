@@ -64,15 +64,22 @@ export function FunctionWordsScreen({ onClose, onRoundComplete }: Props) {
   const start = async () => {
     setLoading(true);
     setNoWords(false);
-    const loaded = await buildFunctionQuestions(db, lang, TOTAL_QUESTIONS);
-    setQuestions(loaded);
-    setIndex(0);
-    setSelected(null);
-    setScore(0);
-    setNoWords(loaded.length === 0);
-    setPhase(loaded.length > 0 ? 'playing' : 'intro');
-    setLoading(false);
-    await refreshProgress();
+    try {
+      const loaded = await buildFunctionQuestions(db, lang, TOTAL_QUESTIONS);
+      setQuestions(loaded);
+      setIndex(0);
+      setSelected(null);
+      setScore(0);
+      setNoWords(loaded.length === 0);
+      setPhase(loaded.length > 0 ? 'playing' : 'intro');
+      await refreshProgress();
+    } catch (error) {
+      console.error('Tur hazırlanamadı:', error);
+      setNoWords(true);
+      setPhase('intro');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const choose = async (option: string) => {

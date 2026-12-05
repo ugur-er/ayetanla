@@ -6,7 +6,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
 import { ArabicText, Pill, ProgressBar, isolateRtl } from '../components/ui';
-import { applyGrade, getExampleVerse, markLearned, type ExampleVerse, type Settings, type StudyItem } from '../db';
+import {
+  applyGrade,
+  drawNewItems,
+  getExampleVerse,
+  markLearned,
+  type ExampleVerse,
+  type Settings,
+  type StudyItem,
+} from '../db';
 import { previewIntervals, Rating, type Grade } from '../srs';
 import { categoryLabel } from '../labels';
 
@@ -63,10 +71,8 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
     };
   }, [db, item]);
 
-  if (!item) return null;
-
-  const meaning = lang === 'tr' ? item.lemma.meaning_tr : item.lemma.meaning_en;
-  const fallbackMeaning = lang === 'tr' ? item.lemma.meaning_en : item.lemma.meaning_tr;
+  const meaning = item ? (lang === 'tr' ? item.lemma.meaning_tr : item.lemma.meaning_en) : null;
+  const fallbackMeaning = item ? (lang === 'tr' ? item.lemma.meaning_en : item.lemma.meaning_tr) : null;
   const verseParts = example ? splitVerse(example.text_uthmani, example.surface) : null;
 
   const goTo = (next: number, nextGraded?: boolean) => {
@@ -90,7 +96,7 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
   };
 
   const grade = async (rating: Grade) => {
-    if (busy) return;
+    if (busy || !item) return;
     setBusy(true);
     try {
       await applyGrade(db, item.card, rating, new Date());
@@ -109,11 +115,27 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
 
   /** Kartı SRS'ten çıkarıp “Öğrendim” listesine taşır; günlük tekrarda bir daha çıkmaz. */
   const learnWord = async () => {
-    if (busy) return;
+    if (busy || !item) return;
     setBusy(true);
     try {
       await markLearned(db, item.lemma.id);
-      const next = sessionItems.filter((row) => row.lemma.id !== item.lemma.id);
+      let next = sessionItems.filter((row) => row.lemma.id !== item.lemma.id);
+      // Henüz çalışılmamış yeni bir kelime "Öğrendim" denirse günün yeni
+      // kelime hedefi eksik kalmasın: yerine sıradaki kelimeyi ekle.
+      if (item.isNew && !gradedIds.has(item.lemma.id)) {
+        try {
+          const extra = await drawNewItems(
+            db,
+            settings,
+            1,
+            new Date(),
+            next.map((row) => row.lemma.id),
+          );
+          next = [...next, ...extra];
+        } catch (error) {
+          console.warn('Yedek kelime eklenemedi:', error);
+        }
+      }
       setSessionItems(next);
       setLearnedCount((count) => count + 1);
       setRevealed(false);
@@ -126,7 +148,9 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
     }
   };
 
-  if (done) {
+  // Son kart "Öğrendim" ile çıkarıldığında da özet ekranı gösterilir;
+  // aksi halde sayfa boş kalıyordu.
+  if (done || !item) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.lg }]}>
         <View style={styles.doneWrap}>
