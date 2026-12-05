@@ -18,9 +18,14 @@ export default function FunctionsRoute() {
     else router.replace('/');
   }, [router]);
 
+  const openLearned = useCallback(() => {
+    router.push({ pathname: '/cards', params: { tab: 'functions' } });
+  }, [router]);
+
   return (
     <FunctionWordsScreen
       onClose={close}
+      onOpenLearned={openLearned}
       onRoundComplete={isBonus ? complete : undefined}
     />
   );

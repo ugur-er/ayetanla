@@ -269,6 +269,34 @@ export async function initUserSchema(db: SQLiteDatabase): Promise<void> {
   await assertContentReady(db);
   await restorePendingUserData(db);
   await migrateFunctionWords(db);
+  await migrateFamiliarKnown(db);
+}
+
+/**
+ * İlk sürümde tanıdık kelimede "Biliyorum", kartı tek bir "Kolay" puanla
+ * uzun aralığa gönderiyordu. Artık bu kelimeler "Öğrendim" listesine gider.
+ * Bir kez çalışır; sonradan normal oturumda "Kolay" denen kelimelere dokunmaz.
+ */
+async function migrateFamiliarKnown(db: SQLiteDatabase): Promise<void> {
+  try {
+    const done = await db.getFirstAsync<{ value: string }>(
+      "SELECT value FROM settings WHERE key = 'migration_familiar_known'",
+    );
+    if (done) return;
+    await db.execAsync(`
+      INSERT OR IGNORE INTO user_learned(lemma_id, learned_at)
+        SELECT c.lemma_id, COALESCE(c.last_review, c.created_at)
+          FROM user_cards c
+          JOIN lemmas l ON l.id = c.lemma_id
+         WHERE l.familiar_kind = 'tanidik'
+           AND (SELECT COUNT(*) FROM reviews r WHERE r.lemma_id = c.lemma_id) = 1
+           AND EXISTS (SELECT 1 FROM reviews r WHERE r.lemma_id = c.lemma_id AND r.rating = 4);
+      DELETE FROM user_cards WHERE lemma_id IN (SELECT lemma_id FROM user_learned);
+      INSERT OR REPLACE INTO settings(key, value) VALUES('migration_familiar_known', '1');
+    `);
+  } catch {
+    // familiar_kind sütunu olmayan eski içerikte sessizce geç
+  }
 }
 
 /**
@@ -326,7 +354,10 @@ function parseBool(value: string | undefined, fallback: boolean): boolean {
 }
 
 export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
-  const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
+  // migration_* satırları iç bayraklardır; kullanıcı ayarı sayılmaz.
+  const rows = await db.getAllAsync<{ key: string; value: string }>(
+    "SELECT key, value FROM settings WHERE key NOT LIKE 'migration\\_%' ESCAPE '\\'",
+  );
   const map = new Map(rows.map((r) => [r.key, r.value]));
   const num = (key: keyof Settings, fallback: number) => {
     const raw = map.get(key);
@@ -1047,9 +1078,9 @@ export async function countFamiliarCandidates(
 }
 
 /**
- * Tanıdık kelimeyi işaretler. "Biliyorum": kart "Kolay" puanla uzun aralığa
- * gider (haftalar sonra bir kontrol). "Emin değilim": "İyi" puanla kısa
- * aralıkla geri gelir. Görevin "Yeni kelime" sayacına sayılmaz.
+ * Tanıdık kelimeyi işaretler. "Biliyorum": kelime "Öğrendim" listesine taşınır
+ * ve tekrarlarda bir daha çıkmaz. "Emin değilim": "İyi" puanla kısa aralıkla
+ * normal tekrara gelir. Görevin "Yeni kelime" sayacına sayılmaz.
  */
 export async function confirmFamiliar(
   db: SQLiteDatabase,
@@ -1057,13 +1088,17 @@ export async function confirmFamiliar(
   known: boolean,
   now: Date = new Date(),
 ): Promise<void> {
+  if (known) {
+    await markLearned(db, lemmaId, now);
+    return;
+  }
   await addCardIfMissing(db, lemmaId, now);
   const row = await db.getFirstAsync<StoredCard>(
     `SELECT ${CARD_COLUMNS} FROM user_cards WHERE lemma_id = ?`,
     lemmaId,
   );
   if (!row || row.state !== 0) return;
-  await applyGrade(db, row, known ? Rating.Easy : Rating.Good, now);
+  await applyGrade(db, row, Rating.Good, now);
 }
 
 // ---------------------------------------------------------------- içerik
@@ -2248,6 +2283,19 @@ export async function markFunctionLearned(
      ON CONFLICT(lemma_id) DO UPDATE SET mastered = 1, last_seen = excluded.last_seen`,
     lemmaId,
     now.toISOString(),
+  );
+}
+
+/** Öğrenilen edat/zamirler; "Öğrendim" listesiyle aynı biçimde (en son önce). */
+export async function getMasteredFunctions(db: SQLiteDatabase): Promise<LearnedRow[]> {
+  return db.getAllAsync<LearnedRow>(
+    `SELECT uf.lemma_id, COALESCE(uf.last_seen, '') AS learned_at,
+            l.arabic, l.translit, l.root, l.category, l.occurrences, l.coverage_pct,
+            l.meaning_tr, l.meaning_en
+       FROM user_function uf
+       JOIN lemmas l ON l.id = uf.lemma_id
+      WHERE uf.mastered = 1 AND l.is_function = 1
+      ORDER BY uf.last_seen DESC, l.rank ASC`,
   );
 }
 

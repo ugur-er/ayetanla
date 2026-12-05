@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
@@ -18,6 +19,8 @@ import {
 
 type Props = {
   onClose: () => void;
+  /** Öğrenilen edat/zamir listesini açar. */
+  onOpenLearned?: () => void;
   /** Pekiştirme turu olarak açıldıysa özet ekranında çağrılır. */
   onRoundComplete?: () => void;
 };
@@ -26,7 +29,7 @@ type Phase = 'intro' | 'playing' | 'summary';
 
 const TOTAL_QUESTIONS = 10;
 
-export function FunctionWordsScreen({ onClose, onRoundComplete }: Props) {
+export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }: Props) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -51,15 +54,18 @@ export function FunctionWordsScreen({ onClose, onRoundComplete }: Props) {
     setProgress(await getFunctionProgress(db));
   }, [db]);
 
-  useEffect(() => {
-    let active = true;
-    getFunctionProgress(db).then((value) => {
-      if (active) setProgress(value);
-    });
-    return () => {
-      active = false;
-    };
-  }, [db]);
+  // Ekrana her dönüşte (ör. listeden "Geri al" sonrası) ilerlemeyi yenile.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getFunctionProgress(db).then((value) => {
+        if (active) setProgress(value);
+      });
+      return () => {
+        active = false;
+      };
+    }, [db]),
+  );
 
   const start = async () => {
     setLoading(true);
@@ -131,21 +137,34 @@ export function FunctionWordsScreen({ onClose, onRoundComplete }: Props) {
           </View>
 
           {progress ? (
-            <Card style={styles.progressCard}>
-              <View style={styles.progressHead}>
-                <Text style={styles.progressLabel}>{t('functions_progress')}</Text>
-                <Text style={styles.progressValue}>
-                  {progress.mastered} / {progress.total}
+            <Pressable
+              onPress={onOpenLearned}
+              disabled={!onOpenLearned}
+              accessibilityRole="button"
+              style={({ pressed }) => [pressed && { opacity: 0.8 }]}
+            >
+              <Card style={styles.progressCard}>
+                <View style={styles.progressHead}>
+                  <Text style={styles.progressLabel}>{t('functions_progress')}</Text>
+                  <Text style={styles.progressValue}>
+                    {progress.mastered} / {progress.total}
+                  </Text>
+                </View>
+                <ProgressBar
+                  value={progress.total > 0 ? progress.mastered / progress.total : 0}
+                  style={styles.introBar}
+                />
+                <Text style={styles.progressHint}>
+                  {t('functions_coverage', { p: progress.coverage.toFixed(1) })}
                 </Text>
-              </View>
-              <ProgressBar
-                value={progress.total > 0 ? progress.mastered / progress.total : 0}
-                style={styles.introBar}
-              />
-              <Text style={styles.progressHint}>
-                {t('functions_coverage', { p: progress.coverage.toFixed(1) })}
-              </Text>
-            </Card>
+                {onOpenLearned ? (
+                  <View style={styles.progressLink}>
+                    <Text style={styles.progressLinkText}>{t('functions_learned_open')}</Text>
+                    <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                  </View>
+                ) : null}
+              </Card>
+            </Pressable>
           ) : null}
 
           <Card style={styles.methodCard}>
@@ -437,6 +456,18 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.textMuted,
     textAlign: 'center',
+  },
+  progressLink: {
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 2,
+  },
+  progressLinkText: {
+    fontSize: 12,
+    fontFamily: fonts.semibold,
+    color: colors.primary,
   },
   progressCard: {
     gap: spacing.sm,

@@ -10,10 +10,12 @@ import { ArabicText, ConfirmModal, EmptyState, Loading, Pill, isolateRtl } from 
 import {
   getCards,
   getLearned,
+  getMasteredFunctions,
   getMissed,
   markLearned,
   removeCard,
   removeMissed,
+  unmarkFunctionLearned,
   unmarkLearned,
   type CardRow,
   type LearnedRow,
@@ -22,7 +24,7 @@ import {
 import { categoryLabel } from '../labels';
 
 type Tone = 'neutral' | 'green' | 'gold';
-type Tab = 'cards' | 'learned' | 'missed';
+type Tab = 'cards' | 'learned' | 'missed' | 'functions';
 type DeckRow = CardRow | LearnedRow | MissedRow;
 
 export function CardsScreen() {
@@ -34,22 +36,33 @@ export function CardsScreen() {
   const [cards, setCards] = useState<CardRow[] | null>(null);
   const [learned, setLearned] = useState<LearnedRow[] | null>(null);
   const [missed, setMissed] = useState<MissedRow[] | null>(null);
+  const [functions, setFunctions] = useState<LearnedRow[] | null>(null);
+  // Edat/zamir modu: Edatlar ekranından açılır, sekmeler gizlenir.
+  const functionsMode = params.tab === 'functions';
   const [tab, setTab] = useState<Tab>(
-    params.tab === 'learned' ? 'learned' : params.tab === 'missed' ? 'missed' : 'cards',
+    functionsMode
+      ? 'functions'
+      : params.tab === 'learned'
+        ? 'learned'
+        : params.tab === 'missed'
+          ? 'missed'
+          : 'cards',
   );
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState<DeckRow | null>(null);
   const [pendingRemove, setPendingRemove] = useState<CardRow | null>(null);
 
   const load = useCallback(async () => {
-    const [nextCards, nextLearned, nextMissed] = await Promise.all([
+    const [nextCards, nextLearned, nextMissed, nextFunctions] = await Promise.all([
       getCards(db),
       getLearned(db),
       getMissed(db),
+      getMasteredFunctions(db),
     ]);
     setCards(nextCards);
     setLearned(nextLearned);
     setMissed(nextMissed);
+    setFunctions(nextFunctions);
   }, [db]);
 
   useFocusEffect(
@@ -61,18 +74,19 @@ export function CardsScreen() {
   const active: DeckRow[] = useMemo(() => {
     if (tab === 'cards') return cards ?? [];
     if (tab === 'learned') return learned ?? [];
+    if (tab === 'functions') return functions ?? [];
     return missed ?? [];
-  }, [tab, cards, learned, missed]);
+  }, [tab, cards, learned, missed, functions]);
 
   const filtered = useMemo(() => {
-    if (cards == null || learned == null || missed == null) return [];
+    if (cards == null || learned == null || missed == null || functions == null) return [];
     const q = query.trim().toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US');
     if (!q) return active;
     return active.filter((card) => {
       const haystack = `${card.arabic} ${card.translit ?? ''} ${card.meaning_tr ?? ''} ${card.meaning_en ?? ''} ${card.root ?? ''}`;
       return haystack.toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US').includes(q);
     });
-  }, [active, cards, learned, missed, query, lang]);
+  }, [active, cards, learned, missed, functions, query, lang]);
 
   const dueInfo = useCallback(
     (card: CardRow): { text: string; tone: Tone } => {
@@ -110,7 +124,8 @@ export function CardsScreen() {
   };
 
   const handleUnlearn = async (card: LearnedRow) => {
-    await unmarkLearned(db, card.lemma_id);
+    if (tab === 'functions') await unmarkFunctionLearned(db, card.lemma_id);
+    else await unmarkLearned(db, card.lemma_id);
     setDetail(null);
     await load();
   };
@@ -139,10 +154,16 @@ export function CardsScreen() {
     else router.replace('/');
   };
 
-  if (!cards || !learned || !missed) return <Loading label={t('loading_preparing')} />;
+  if (!cards || !learned || !missed || !functions) return <Loading label={t('loading_preparing')} />;
 
   const activeTitle =
-    tab === 'cards' ? t('my_cards') : tab === 'learned' ? t('learned_words') : t('missed_words');
+    tab === 'cards'
+      ? t('my_cards')
+      : tab === 'learned'
+        ? t('learned_words')
+        : tab === 'functions'
+          ? t('functions_progress')
+          : t('missed_words');
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -160,6 +181,7 @@ export function CardsScreen() {
         </View>
       </View>
 
+      {functionsMode ? null : (
       <View style={styles.tabs}>
         <Pressable
           onPress={() => {
@@ -198,6 +220,7 @@ export function CardsScreen() {
           </Text>
         </Pressable>
       </View>
+      )}
 
       <View style={styles.searchBox}>
         <Ionicons name="search" size={16} color={colors.textMuted} />
@@ -221,6 +244,12 @@ export function CardsScreen() {
           <EmptyState title={t('my_cards_empty')} body={t('my_cards_empty_body')} icon="albums-outline" />
         ) : tab === 'learned' ? (
           <EmptyState title={t('learned_empty')} body={t('learned_empty_body')} icon="checkmark-done-outline" />
+        ) : tab === 'functions' ? (
+          <EmptyState
+            title={t('functions_learned_empty')}
+            body={t('functions_learned_empty_body')}
+            icon="git-branch-outline"
+          />
         ) : (
           <EmptyState title={t('missed_empty')} body={t('missed_empty_body')} icon="alert-circle-outline" />
         )
@@ -412,20 +441,22 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    flexDirection: 'row',
+    // Eşaralıklı yazı geniş olduğu için simge üstte, etiket altta
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
+    gap: 2,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
     borderRadius: radius.sm,
   },
   tabActive: {
     backgroundColor: colors.surface,
   },
   tabText: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: fonts.bold,
     color: colors.textMuted,
+    textAlign: 'center',
   },
   tabTextActive: {
     color: colors.primary,
