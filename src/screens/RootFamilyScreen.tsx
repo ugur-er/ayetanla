@@ -18,6 +18,8 @@ type Props = {
   onClose: () => void;
   /** Pekiştirme turu olarak açıldıysa özet ekranında çağrılır. */
   onRoundComplete?: () => void;
+  /** Görevden açıldı: kökler yalnızca destedeki kelimelerden seçilir. */
+  deckOnly?: boolean;
 };
 
 type Phase = 'intro' | 'playing' | 'summary';
@@ -134,7 +136,7 @@ function lemmaMeaning(question: RootQuestion, lang: 'tr' | 'en'): string {
   return (primary || secondary || '').trim();
 }
 
-export function RootFamilyScreen({ settings, onClose, onRoundComplete }: Props) {
+export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly = false }: Props) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -158,7 +160,7 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete }: Props) 
     setLoading(true);
     setNoWords(false);
     try {
-      const loaded = await buildRootQuestions(db, lang, settings.stage, 10);
+      const loaded = await buildRootQuestions(db, lang, settings.stage, 10, { deckOnly });
       setQuestions(loaded);
       setIndex(0);
       setSelected(null);

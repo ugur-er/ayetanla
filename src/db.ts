@@ -27,6 +27,8 @@ export interface Settings {
   onboarded: boolean;
   /** Gün serisi ve haftalık sayaç gösterilsin mi? */
   showStreak: boolean;
+  /** Uygulama tanıtımı (öğretici) görüldü mü? */
+  introSeen: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // Yalnızca ayarlar okunamazsa kullanılır: tanıtımı zorla açma.
   onboarded: true,
   showStreak: true,
+  introSeen: true,
 };
 
 export interface LemmaRow {
@@ -94,6 +97,9 @@ export interface Stats {
 /** Günün pekiştirme turu türü. */
 export type BonusKind = 'context' | 'roots' | 'functions';
 
+/** Üç günde bir gelen ek görev. */
+export type QuestExtra = 'roots' | 'quiz';
+
 /** Günün görevi: tekrar + yeni kelime + pekiştirme. */
 export interface DailyQuest {
   day: string;
@@ -105,6 +111,11 @@ export interface DailyQuest {
   bonusDone: boolean;
   /** O gün önerilen pekiştirme turu. */
   bonus: BonusKind;
+  /** Üç günlük döngünün ek görevi: kök ailesi, ertesi gün quiz. */
+  extra: QuestExtra | null;
+  /** Ek görev için destede yeterli kelime var mı? */
+  extraAvailable: boolean;
+  extraDone: boolean;
   /** Tekrar ve yeni adımları bitti mi? */
   coreDone: boolean;
   /** "Gün tamam" için gereken kelime sayısı (0: yalnızca pekiştirme). */
@@ -262,13 +273,20 @@ export async function initUserSchema(db: SQLiteDatabase): Promise<void> {
       day TEXT PRIMARY KEY,
       review_target INTEGER NOT NULL DEFAULT 0,
       new_target INTEGER NOT NULL DEFAULT 0,
-      bonus_done INTEGER NOT NULL DEFAULT 0
+      bonus_done INTEGER NOT NULL DEFAULT 0,
+      extra_done INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
   `);
+  try {
+    // Eski kurulumlarda ek görev sütunu yok
+    await db.execAsync('ALTER TABLE user_quests ADD COLUMN extra_done INTEGER NOT NULL DEFAULT 0');
+  } catch {
+    // sütun zaten var
+  }
   await assertContentReady(db);
   await restorePendingUserData(db);
   await migrateFunctionWords(db);
@@ -380,6 +398,8 @@ export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
     // Var olan kullanıcılar tanıtıma zorlanmaz.
     onboarded: parseBool(map.get('onboarded'), rows.length > 0),
     showStreak: parseBool(map.get('showStreak'), DEFAULT_SETTINGS.showStreak),
+    // Yeni ve mevcut kullanıcılar tanıtımı bir kez görür.
+    introSeen: parseBool(map.get('introSeen'), false),
   };
 }
 
@@ -438,6 +458,11 @@ function dayBounds(now: Date): { day: string; startIso: string; endIso: string }
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return { day: localDayKey(now), startIso: start.toISOString(), endIso: end.toISOString() };
 }
+
+/** Görev turları için "deste": Kartlarım + yeni kelime olarak bekleyenler. */
+const DECK_IDS_SQL = `SELECT c.lemma_id FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
+   WHERE l.is_function = 0
+     AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = c.lemma_id)`;
 
 /** Kart desteden çıkarılmamış ve edat/zamir değil. (c ve l takma adları) */
 const ACTIVE_CARD_SQL =
@@ -965,9 +990,25 @@ type QuestRow = {
   review_target: number;
   new_target: number;
   bonus_done: number;
+  extra_done: number | null;
 };
 
-const BONUS_KINDS: BonusKind[] = ['context', 'roots', 'functions'];
+// Kök ailesi artık kendi gününde ek görev olarak gelir; pekiştirme
+// Bağlam ve Edat turları arasında döner.
+const BONUS_KINDS: BonusKind[] = ['context', 'functions'];
+
+/** Quiz ve kök ailesi turu için destede gereken en az kelime. */
+export const EXTRA_MIN_DECK = 4;
+
+/**
+ * Üç günlük döngü: takvim gününden hesaplanır (web ve uygulamada aynı gün,
+ * aynı görev). 0: yalnızca günlük görev, 1: kök ailesi, 2: quiz.
+ */
+export function questExtraFor(date: Date): QuestExtra | null {
+  const index = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  const slot = ((index % 3) + 3) % 3;
+  return slot === 1 ? 'roots' : slot === 2 ? 'quiz' : null;
+}
 
 /** Gün anahtarından sabit bir pekiştirme türü seçer (aynı gün aynı tur). */
 function bonusKindFor(day: string): BonusKind {
@@ -991,10 +1032,18 @@ export async function getDailyQuest(
   const day = localDayKey(now);
   const progress = await getDayProgress(db, settings, now);
   const row = await db.getFirstAsync<QuestRow>(
-    'SELECT day, review_target, new_target, bonus_done FROM user_quests WHERE day = ?',
+    'SELECT day, review_target, new_target, bonus_done, extra_done FROM user_quests WHERE day = ?',
     day,
   );
   const tier = await getTierProgress(db, settings.stage);
+  const extra = questExtraFor(now);
+  const deckRow = extra
+    ? await db.getFirstAsync<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id WHERE ${ACTIVE_CARD_SQL}`,
+      )
+    : null;
+  const extraAvailable = extra != null && (deckRow?.n ?? 0) >= EXTRA_MIN_DECK;
+  const extraDone = (row?.extra_done ?? 0) === 1;
 
   const reviewTarget = Math.min(REVIEW_LIMIT, progress.reviewDone + progress.reviewRemaining);
   const newCap = Math.max(0, Math.min(settings.dailyNew, NEW_LIMIT));
@@ -1027,16 +1076,26 @@ export async function getDailyQuest(
     newDone,
     bonusDone,
     bonus: bonusKindFor(day),
+    extra,
+    extraAvailable,
+    extraDone,
     coreDone,
     minTarget,
     minDone,
-    completed: coreDone && bonusDone,
+    completed: coreDone && bonusDone && (!extraAvailable || extraDone),
     newPaused: progress.newPaused,
     reviewDeferred: progress.reviewDeferred,
     stage: tier.tier,
     stageLearned: tier.learned,
     stageTotal: tier.total,
   };
+}
+
+/** Üç günlük döngünün ek görevi (kök ailesi / quiz) bitince çağrılır. */
+export async function markQuestExtra(db: SQLiteDatabase, now: Date = new Date()): Promise<void> {
+  const day = localDayKey(now);
+  await db.runAsync('INSERT OR IGNORE INTO user_quests(day) VALUES(?)', day);
+  await db.runAsync('UPDATE user_quests SET extra_done = 1 WHERE day = ?', day);
 }
 
 /** Pekiştirme turu özetine ulaşıldığında çağrılır. */
@@ -1243,11 +1302,25 @@ export async function buildQuiz(
   stage: number,
   count = 10,
   challengeTier: number | null = null,
+  options: { deckOnly?: boolean } = {},
 ): Promise<QuizQuestion[]> {
   const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
   let pool: LemmaRow[];
+  let distractorPool: LemmaRow[] | null = null;
 
-  if (challengeTier != null) {
+  if (options.deckOnly) {
+    // Görev quizi: yalnızca kartlarımdaki ve yeni kelime olarak bekleyen kelimeler
+    // sorulur; çeldiriciler kademeden de gelebilir.
+    pool = await db.getAllAsync<LemmaRow>(
+      `SELECT ${LEMMA_COLUMNS} FROM lemmas l WHERE l.id IN (${DECK_IDS_SQL}) ORDER BY RANDOM() LIMIT 60`,
+    );
+    const extra = await db.getAllAsync<LemmaRow>(
+      `SELECT ${LEMMA_COLUMNS} FROM lemmas l
+        WHERE l.rank <= ? AND l.is_function = 0 ORDER BY RANDOM() LIMIT 80`,
+      Math.max(stage, 100),
+    );
+    distractorPool = [...pool, ...extra];
+  } else if (challengeTier != null) {
     pool = await db.getAllAsync<LemmaRow>(
       `SELECT ${LEMMA_COLUMNS} FROM lemmas l
         WHERE l.rank <= ? AND l.is_function = 0
@@ -1282,7 +1355,8 @@ export async function buildQuiz(
     seen.add(answer);
 
     const distractors: string[] = [];
-    for (const other of pick(pool, pool.length)) {
+    const others = distractorPool ?? pool;
+    for (const other of pick(others, others.length)) {
       if (distractors.length >= 3) break;
       if (other.id === lemma.id) continue;
       const meaning = meaningOf(other, lang);
@@ -1945,6 +2019,7 @@ export async function buildRootQuestions(
   lang: Lang,
   stage: number,
   count = 10,
+  options: { deckOnly?: boolean } = {},
 ): Promise<RootQuestion[]> {
   const maxRank = Math.max(stage, 100);
   const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
@@ -1959,16 +2034,29 @@ export async function buildRootQuestions(
                    AND length(TRIM(l.meaning_tr)) >= 3
                    AND ${notLearned}`;
 
-  const reviewed = await db.getAllAsync<LemmaRow>(
-    `SELECT l.* ${from}
-       AND l.id IN (SELECT lemma_id FROM user_cards WHERE reps > 0)
-     ORDER BY RANDOM() LIMIT 60`,
-    maxRank,
-  );
-  const general = await db.getAllAsync<LemmaRow>(
-    `SELECT l.* ${from} ORDER BY RANDOM() LIMIT 160`,
-    maxRank,
-  );
+  // Görev turu: kökler yalnızca kartlarımdaki/yeni kelime listesindeki
+  // kelimelerden seçilir; "hangi kelime" sorularında da bunlar sorulur.
+  const deckIds = options.deckOnly
+    ? new Set(
+        (await db.getAllAsync<{ lemma_id: string }>(DECK_IDS_SQL)).map((r) => r.lemma_id),
+      )
+    : null;
+  const reviewed = deckIds
+    ? await db.getAllAsync<LemmaRow>(
+        `SELECT l.* FROM lemmas l
+          WHERE l.id IN (${DECK_IDS_SQL})
+            AND l.category IN ('noun', 'verb') AND l.root IS NOT NULL AND TRIM(l.root) <> ''
+          ORDER BY RANDOM() LIMIT 80`,
+      )
+    : await db.getAllAsync<LemmaRow>(
+        `SELECT l.* ${from}
+           AND l.id IN (SELECT lemma_id FROM user_cards WHERE reps > 0)
+         ORDER BY RANDOM() LIMIT 60`,
+        maxRank,
+      );
+  const general = deckIds
+    ? []
+    : await db.getAllAsync<LemmaRow>(`SELECT l.* ${from} ORDER BY RANDOM() LIMIT 160`, maxRank);
 
   const pool: LemmaRow[] = [];
   const poolIds = new Set<string>();
@@ -2067,7 +2155,9 @@ export async function buildRootQuestions(
     };
 
     const makeWord = async (): Promise<RootQuestion | null> => {
-      const targets = family.filter((member) => member.learned === 0);
+      const targets = family.filter(
+        (member) => member.learned === 0 && (!deckIds || deckIds.has(member.id)),
+      );
       const built = buildWordQuestion(family, targets, lang);
       if (!built) return null;
       return {

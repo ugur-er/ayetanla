@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router';
 import { useAppSettings } from '../../context/settings';
 import { TodayScreen } from '../../screens/TodayScreen';
 import { OnboardingScreen } from '../../screens/OnboardingScreen';
-import type { BonusKind } from '../../db';
+import type { BonusKind, QuestExtra } from '../../db';
+import { IntroScreen } from '../../screens/IntroScreen';
 
 export default function TodayRoute() {
   const { settings, updateSettings } = useAppSettings();
@@ -12,6 +13,15 @@ export default function TodayRoute() {
   if (!settings.onboarded) {
     return <OnboardingScreen settings={settings} updateSettings={updateSettings} />;
   }
+  if (!settings.introSeen) {
+    return <IntroScreen onDone={() => void updateSettings({ introSeen: true })} />;
+  }
+
+  const startExtra = (kind: QuestExtra) => {
+    if (kind === 'quiz')
+      router.push({ pathname: '/quiz', params: { quest: '1', nonce: String(Date.now()) } });
+    else router.push({ pathname: '/roots', params: { quest: 'extra' } });
+  };
 
   const startBonus = (kind: BonusKind) => {
     if (kind === 'context')
@@ -25,6 +35,7 @@ export default function TodayRoute() {
       settings={settings}
       onStartReview={() => router.push('/review')}
       onStartBonus={startBonus}
+      onStartExtra={startExtra}
       onOpenReading={(surah) =>
         router.push(
           surah

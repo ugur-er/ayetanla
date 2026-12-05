@@ -10,6 +10,10 @@ import { addMissed, buildQuiz, getTierProgress, type QuizQuestion, type Settings
 
 type Props = {
   settings: Settings;
+  /** Günün görevinden açıldı: yalnızca destedeki kelimeler sorulur. */
+  questMode?: boolean;
+  /** Görev quizinin ilk turu bitince çağrılır. */
+  onRoundComplete?: () => void;
 };
 
 type Phase = 'intro' | 'playing' | 'summary';
@@ -27,7 +31,7 @@ function pctOf(progress: TierProgress | null): number {
   return Math.round((progress.learned / progress.total) * 100);
 }
 
-export function QuizScreen({ settings }: Props) {
+export function QuizScreen({ settings, questMode = false, onRoundComplete }: Props) {
   const db = useSQLiteContext();
   const router = useRouter();
   const { t, lang } = useI18n();
@@ -47,6 +51,10 @@ export function QuizScreen({ settings }: Props) {
   const [summaryScore, setSummaryScore] = useState(0);
   const [summaryTotal, setSummaryTotal] = useState(0);
   const missesRef = useRef<QuizQuestion[]>([]);
+  const completeRef = useRef(onRoundComplete);
+  useEffect(() => {
+    completeRef.current = onRoundComplete;
+  }, [onRoundComplete]);
 
   const loadTiers = React.useCallback(async () => {
     const rows = await Promise.all(CHALLENGE_TIERS.map((tier) => getTierProgress(db, tier)));
@@ -62,7 +70,9 @@ export function QuizScreen({ settings }: Props) {
   const start = async (tier: number | null) => {
     setLoading(true);
     setNoWords(false);
-    const loaded = await buildQuiz(db, lang, settings.stage, 10, tier);
+    const loaded = await buildQuiz(db, lang, settings.stage, 10, tier, {
+      deckOnly: questMode && tier == null,
+    });
     setQuestions(loaded);
     setIndex(0);
     setSelected(null);
@@ -133,6 +143,11 @@ export function QuizScreen({ settings }: Props) {
     return () => clearTimeout(timer);
   }, [selected, index, questions, phase, finishRound]);
 
+  // Görev quizi: ilk turun özetine ulaşınca görev tamamlanır.
+  useEffect(() => {
+    if (phase === 'summary' && round === 1 && challengeTier == null) completeRef.current?.();
+  }, [phase, round, challengeTier]);
+
   useEffect(() => {
     if (phase !== 'summary' || challengeTier == null) return;
     let alive = true;
@@ -184,8 +199,17 @@ export function QuizScreen({ settings }: Props) {
             <Ionicons name="flash-outline" size={30} color={colors.primary} />
           </View>
           <Text style={styles.introTitle}>{t('quiz_title')}</Text>
-          <Text style={styles.introBody}>{t('quiz_intro')}</Text>
+          <Text style={styles.introBody}>{questMode ? t('quiz_quest_intro') : t('quiz_intro')}</Text>
         </View>
+
+        {questMode ? (
+          <Button
+            label={t('quest_extra_start_quiz')}
+            icon="play"
+            onPress={() => void start(null)}
+            style={styles.questStart}
+          />
+        ) : null}
 
         <Pressable
           onPress={() => start(null)}
@@ -412,6 +436,9 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingBottom: 120,
+  },
+  questStart: {
+    marginBottom: spacing.lg,
   },
   introContent: {
     padding: spacing.lg,

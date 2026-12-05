@@ -61,11 +61,18 @@ export async function backupUserData(databaseName: string): Promise<boolean> {
     let quests: Record<string, unknown>[] = [];
     try {
       quests = await db.getAllAsync<Record<string, unknown>>(
-        'SELECT day, review_target, new_target, bonus_done FROM user_quests',
+        'SELECT day, review_target, new_target, bonus_done, extra_done FROM user_quests',
       );
     } catch {
-      // bu sürümden önce günün görevi tablosu yoktu
-      quests = [];
+      try {
+        // ek görev sütunu olmayan eski şema
+        quests = await db.getAllAsync<Record<string, unknown>>(
+          'SELECT day, review_target, new_target, bonus_done FROM user_quests',
+        );
+      } catch {
+        // bu sürümden önce günün görevi tablosu yoktu
+        quests = [];
+      }
     }
     pending = { cards, reviews, settings, learned, missed, functions, quests };
     return (
@@ -163,12 +170,13 @@ export async function restorePendingUserData(db: SQLiteDatabase): Promise<void> 
     // Günün görevi (ör. pekiştirme turu) içerik güncellemesinde sıfırlanmasın.
     for (const quest of backup.quests ?? []) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO user_quests(day, review_target, new_target, bonus_done)
-         VALUES(?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO user_quests(day, review_target, new_target, bonus_done, extra_done)
+         VALUES(?, ?, ?, ?, ?)`,
         quest.day as string,
         quest.review_target as number,
         quest.new_target as number,
         quest.bonus_done as number,
+        (quest.extra_done as number | undefined) ?? 0,
       );
     }
   } catch {

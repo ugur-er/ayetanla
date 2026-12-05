@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useAppSettings } from '../context/settings';
 import { RootFamilyScreen } from '../screens/RootFamilyScreen';
-import { markQuestBonus } from '../db';
+import { markQuestBonus, markQuestExtra } from '../db';
 
 export default function RootsRoute() {
   const router = useRouter();
@@ -11,9 +11,11 @@ export default function RootsRoute() {
   const { settings } = useAppSettings();
   const { quest } = useLocalSearchParams<{ quest?: string }>();
   const isBonus = quest === '1';
+  // Üç günlük döngünün kök ailesi görevi: yalnızca destedeki kelimeler
+  const isExtra = quest === 'extra';
   const complete = useCallback(() => {
-    void markQuestBonus(db);
-  }, [db]);
+    void (isExtra ? markQuestExtra(db) : markQuestBonus(db));
+  }, [db, isExtra]);
 
   const close = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -24,7 +26,8 @@ export default function RootsRoute() {
     <RootFamilyScreen
       settings={settings}
       onClose={close}
-      onRoundComplete={isBonus ? complete : undefined}
+      deckOnly={isExtra}
+      onRoundComplete={isBonus || isExtra ? complete : undefined}
     />
   );
 }

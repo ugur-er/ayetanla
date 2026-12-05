@@ -19,7 +19,7 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          display: settings.onboarded ? 'flex' : 'none',
+          display: settings.onboarded && settings.introSeen ? 'flex' : 'none',
           ...(Platform.OS === 'web' ? { height: 58 } : {}),
         },
         tabBarLabelStyle: {

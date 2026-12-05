@@ -17,6 +17,7 @@ import {
   isLearned,
   type BonusKind,
   type DailyQuest,
+  type QuestExtra,
   type LemmaRow,
   type Settings,
   type Stats,
@@ -29,6 +30,7 @@ type Props = {
   settings: Settings;
   onStartReview: () => void;
   onStartBonus: (kind: BonusKind) => void;
+  onStartExtra: (kind: QuestExtra) => void;
   onOpenReading: (surah?: number) => void;
   onOpenCards: () => void;
   onOpenFamiliar: () => void;
@@ -44,7 +46,7 @@ function greetingKey(): 'greeting_morning' | 'greeting_day' | 'greeting_evening'
   return 'greeting_evening';
 }
 
-export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReading, onOpenCards, onOpenFamiliar, onOpenContext, onOpenRoots, onOpenFunctions }: Props) {
+export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtra, onOpenReading, onOpenCards, onOpenFamiliar, onOpenContext, onOpenRoots, onOpenFunctions }: Props) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
@@ -112,6 +114,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
     quest?.reviewTarget ? reviewStepDone : null,
     quest?.newTarget ? newStepDone : null,
     quest ? quest.bonusDone : null,
+    quest?.extra && quest.extraAvailable ? quest.extraDone : null,
   ].filter((value): value is boolean => value !== null);
   const totalSteps = Math.max(stepStates.length, 1);
   const doneSteps = stepStates.filter(Boolean).length;
@@ -126,7 +129,14 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
       : quest.minDone
         ? t('quest_min_done')
         : quest.minTarget > 0
-          ? t('quest_hint', { n: quest.minTarget })
+          ? quest.extra && quest.extraAvailable
+            ? t('quest_hint_extra', {
+                n: quest.minTarget,
+                x: t(quest.extra === 'quiz' ? 'quest_step_quiz' : 'quest_step_roots').toLocaleLowerCase(
+                  lang === 'tr' ? 'tr-TR' : 'en-US',
+                ),
+              })
+            : t('quest_hint', { n: quest.minTarget })
           : t('quest_hint_bonus_only');
   const stagePct =
     (quest?.stageTotal ?? 0) > 0 ? (quest?.stageLearned ?? 0) / (quest?.stageTotal ?? 1) : 0;
@@ -186,7 +196,28 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
             detail={quest?.bonusDone ? t('quest_bonus_done') : t('quest_bonus_pending')}
             done={quest?.bonusDone ?? false}
           />
+          {quest?.extra ? (
+            <QuestStep
+              label={t(quest.extra === 'quiz' ? 'quest_step_quiz' : 'quest_step_roots')}
+              detail={
+                !quest.extraAvailable
+                  ? t('quest_none')
+                  : quest.extraDone
+                    ? t('quest_bonus_done')
+                    : t('quest_bonus_pending')
+              }
+              done={quest.extraAvailable && quest.extraDone}
+            />
+          ) : null}
         </View>
+
+        {quest?.extra && quest.extraAvailable && !quest.extraDone ? (
+          <Text style={styles.heroNote}>
+            {t(quest.extra === 'quiz' ? 'quest_extra_note_quiz' : 'quest_extra_note_roots')}
+          </Text>
+        ) : quest?.extra && !quest.extraAvailable ? (
+          <Text style={styles.heroNote}>{t('quest_extra_unavailable')}</Text>
+        ) : null}
 
         {quest?.newPaused ? (
           <Text style={styles.heroNote}>{t('quest_backlog_note', { n: quest.reviewDeferred })}</Text>
@@ -205,6 +236,20 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
             <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
             <Text style={[styles.heroButtonText, styles.heroButtonTextDone]}>{t('quest_done')}</Text>
           </View>
+        ) : quest && quest.coreDone && quest.bonusDone && quest.extra ? (
+          <Pressable
+            onPress={() => quest.extra && onStartExtra(quest.extra)}
+            style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.85 : 1 }]}
+          >
+            <Ionicons
+              name={quest.extra === 'quiz' ? 'flash' : 'git-network'}
+              size={18}
+              color={colors.white}
+            />
+            <Text style={styles.heroButtonText}>
+              {t(quest.extra === 'quiz' ? 'quest_extra_start_quiz' : 'quest_extra_start_roots')}
+            </Text>
+          </Pressable>
         ) : quest && quest.coreDone ? (
           <Pressable
             onPress={handleBonus}

@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, fonts, radius, spacing } from '../theme';
@@ -26,6 +26,7 @@ type Props = {
 
 export function SettingsScreen({ settings, updateSettings }: Props) {
   const db = useSQLiteContext();
+  const router = useRouter();
   const { t, lang } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
   const [version, setVersion] = useState<string>('');
@@ -121,6 +122,18 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
           </Card>
         </>
       ) : null}
+
+      <SectionTitle>{t('settings_intro')}</SectionTitle>
+      <Card style={styles.card}>
+        <Text style={styles.rowNote}>{t('settings_intro_note')}</Text>
+        <Pressable
+          onPress={() => router.push('/intro')}
+          style={({ pressed }) => [styles.introButton, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Ionicons name="play-circle-outline" size={16} color={colors.primary} />
+          <Text style={styles.introButtonText}>{t('settings_intro_open')}</Text>
+        </Pressable>
+      </Card>
 
       <SectionTitle>{t('settings_daily')}</SectionTitle>
       <Card style={styles.card}>
@@ -407,6 +420,21 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     color: colors.textMuted,
     textAlign: 'center',
+  },
+  introButton: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+  },
+  introButtonText: {
+    fontSize: 13,
+    fontFamily: fonts.bold,
+    color: colors.primary,
   },
   apkRow: {
     flexDirection: 'row',
