@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { arabic, colors, radius, spacing } from '../theme';
+import { arabic, colors, fonts, radius, spacing } from '../theme';
 
 /** Arapça metni LTR cümle içinde bidi kaymasından korur (RLI ... PDI). */
 export function isolateRtl(text: string): string {
@@ -18,7 +18,7 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
 
 export function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'green' | 'gold' }) {
   const bg = tone === 'green' ? colors.primarySoft : tone === 'gold' ? colors.accentSoft : colors.surfaceAlt;
-  const fg = tone === 'green' ? colors.primary : tone === 'gold' ? '#7A5B24' : colors.textMuted;
+  const fg = tone === 'green' ? colors.primary : tone === 'gold' ? colors.line : colors.textMuted;
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       <Text style={[styles.pillText, { color: fg }]}>{label}</Text>
@@ -42,7 +42,7 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const bg = variant === 'primary' ? colors.primary : variant === 'secondary' ? colors.accentSoft : 'transparent';
-  const fg = variant === 'primary' ? colors.white : variant === 'secondary' ? '#6E5326' : colors.primary;
+  const fg = variant === 'primary' ? colors.white : variant === 'secondary' ? colors.line : colors.primary;
   return (
     <Pressable
       onPress={onPress}
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   },
   pillText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   button: {
     flexDirection: 'row',
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   progressTrack: {
     height: 6,
@@ -216,6 +216,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     color: colors.textMuted,
     fontSize: 14,
+    fontFamily: fonts.regular,
   },
   empty: {
     alignItems: 'center',
@@ -234,13 +235,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
     textAlign: 'center',
   },
   emptyBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
     textAlign: 'center',
@@ -263,12 +265,13 @@ const styles = StyleSheet.create({
   },
   confirmTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   confirmBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
   },
@@ -292,7 +295,7 @@ const styles = StyleSheet.create({
   },
   confirmCancelText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   confirmPrimary: {
@@ -303,7 +306,7 @@ const styles = StyleSheet.create({
   },
   confirmActionText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.white,
   },
 });

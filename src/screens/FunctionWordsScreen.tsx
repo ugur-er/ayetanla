@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, Button, Card, Loading, Pill, ProgressBar } from '../components/ui';
 import {
   buildFunctionQuestions,
@@ -376,12 +376,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
   },
   counter: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   progress: {
@@ -418,13 +418,14 @@ const styles = StyleSheet.create({
   },
   introTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
     textAlign: 'center',
   },
   introBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 21,
     color: colors.textMuted,
     textAlign: 'center',
@@ -432,6 +433,7 @@ const styles = StyleSheet.create({
   introNote: {
     marginTop: spacing.md,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 18,
     color: colors.textMuted,
     textAlign: 'center',
@@ -447,12 +449,12 @@ const styles = StyleSheet.create({
   },
   progressLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   progressValue: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   introBar: {
@@ -460,6 +462,7 @@ const styles = StyleSheet.create({
   },
   progressHint: {
     fontSize: 11,
+    fontFamily: fonts.regular,
     lineHeight: 16,
     color: colors.textMuted,
   },
@@ -483,12 +486,13 @@ const styles = StyleSheet.create({
   },
   methodNumber: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#7A5B24',
+    fontFamily: fonts.bold,
+    color: colors.line,
   },
   methodText: {
     flex: 1,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 19,
     color: colors.text,
   },
@@ -508,7 +512,7 @@ const styles = StyleSheet.create({
   summaryProgress: {
     marginTop: spacing.sm,
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   verseCard: {
@@ -519,13 +523,14 @@ const styles = StyleSheet.create({
   },
   verseRef: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
   },
   verseText: {
     fontSize: 24,
+    fontFamily: fonts.regular,
     lineHeight: 44,
     color: colors.text,
     textAlign: 'right',
@@ -537,6 +542,7 @@ const styles = StyleSheet.create({
   },
   meal: {
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 21,
     color: colors.textMuted,
   },
@@ -552,19 +558,19 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   targetTranslit: {
-    fontSize: 13,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
   },
   targetPos: {
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   questionLabel: {
     marginTop: spacing.md,
     marginBottom: spacing.sm,
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   options: {
@@ -597,7 +603,7 @@ const styles = StyleSheet.create({
   optionText: {
     flex: 1,
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.text,
   },
   optionTextCorrect: {
@@ -621,7 +627,7 @@ const styles = StyleSheet.create({
   },
   feedbackTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   feedbackCorrect: {
     color: colors.success,
@@ -632,6 +638,7 @@ const styles = StyleSheet.create({
   feedbackExplanation: {
     marginTop: spacing.sm,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 19,
     color: colors.textMuted,
   },
@@ -644,7 +651,7 @@ const styles = StyleSheet.create({
   },
   senseLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -658,11 +665,12 @@ const styles = StyleSheet.create({
   senseMeaning: {
     flex: 1,
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.text,
   },
   senseRef: {
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   masteredButton: {

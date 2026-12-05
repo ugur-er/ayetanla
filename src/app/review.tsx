@@ -5,7 +5,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { buildSession, getDailyQuest, type StudyItem } from '../db';
 import { useAppSettings } from '../context/settings';
 import { Loading } from '../components/ui';
@@ -115,12 +115,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
   },
   emptyBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
     textAlign: 'center',
@@ -128,7 +129,7 @@ const styles = StyleSheet.create({
   backLink: {
     marginTop: spacing.xl,
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
     paddingVertical: 10,
     paddingHorizontal: spacing.xl,

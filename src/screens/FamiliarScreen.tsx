@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, Button, Loading, Pill, ProgressBar } from '../components/ui';
 import { confirmFamiliar, getFamiliarCandidates, type LemmaRow, type Settings } from '../db';
 
@@ -169,19 +169,20 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
   },
   headerCount: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   intro: {
     marginTop: spacing.lg,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 19,
     color: colors.textMuted,
     textAlign: 'center',
@@ -203,8 +204,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   translit: {
-    fontSize: 15,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
     marginBottom: spacing.sm,
   },
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   meaning: {
     marginTop: spacing.sm,
     fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
     textAlign: 'center',
   },
@@ -237,13 +237,14 @@ const styles = StyleSheet.create({
   },
   doneTitle: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
     textAlign: 'center',
   },
   doneBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
     textAlign: 'center',

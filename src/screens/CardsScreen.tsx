@@ -5,7 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, ConfirmModal, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
 import {
   getCards,
@@ -311,12 +311,12 @@ export function CardsScreen() {
 
                 {isLearnedRow(detail) ? (
                   <Pressable onPress={() => handleUnlearn(detail)} style={styles.unlearnButton}>
-                    <Ionicons name="arrow-undo-outline" size={16} color="#7A5B24" />
+                    <Ionicons name="arrow-undo-outline" size={16} color={colors.line} />
                     <Text style={styles.unlearnText}>{t('unmark_learned')}</Text>
                   </Pressable>
                 ) : isMissedRow(detail) ? (
                   <Pressable onPress={() => handleRemoveMissed(detail)} style={styles.unlearnButton}>
-                    <Ionicons name="checkmark-circle-outline" size={16} color="#7A5B24" />
+                    <Ionicons name="checkmark-circle-outline" size={16} color={colors.line} />
                     <Text style={styles.unlearnText}>{t('missed_remove')}</Text>
                   </Pressable>
                 ) : (
@@ -392,12 +392,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 26,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.primary,
   },
   subtitle: {
     marginTop: 1,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   tabs: {
@@ -423,7 +424,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   tabTextActive: {
@@ -445,6 +446,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: Platform.OS === 'web' ? 16 : 14,
+    fontFamily: fonts.regular,
     color: colors.text,
     paddingVertical: 0,
   },
@@ -476,14 +478,13 @@ const styles = StyleSheet.create({
   },
   rowTranslit: {
     marginTop: 2,
-    fontSize: 12,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
   },
   rowMeaning: {
     marginTop: 2,
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   rowMeta: {
@@ -494,6 +495,7 @@ const styles = StyleSheet.create({
   },
   rowReviews: {
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   backdrop: {
@@ -539,14 +541,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetTranslit: {
-    fontSize: 13,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
   },
   sheetMeaning: {
     marginTop: spacing.sm,
     fontSize: 22,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
     lineHeight: 30,
   },
@@ -563,6 +564,7 @@ const styles = StyleSheet.create({
   },
   sheetInfoText: {
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   learnButton: {
@@ -579,7 +581,7 @@ const styles = StyleSheet.create({
   },
   learnText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   unlearnButton: {
@@ -596,8 +598,8 @@ const styles = StyleSheet.create({
   },
   unlearnText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#7A5B24',
+    fontFamily: fonts.bold,
+    color: colors.line,
   },
   removeButton: {
     marginTop: spacing.xl,
@@ -613,7 +615,7 @@ const styles = StyleSheet.create({
   },
   removeText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.danger,
   },
 });

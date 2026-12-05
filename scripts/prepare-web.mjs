@@ -70,12 +70,12 @@ const guard = `
           box.id = 'suffa-boot-fallback';
           box.setAttribute(
             'style',
-            'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#F7F3EA;color:#1C1917;font-family:system-ui,-apple-system,sans-serif',
+            'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#F6F6F3;color:#1B1B1B;font-family:ui-monospace,Menlo,Consolas,monospace',
           );
           box.innerHTML =
             '<div style="font-size:20px;font-weight:800">Suffa yüklenemedi</div>' +
             '<div style="font-size:13px;color:#57534E;max-width:320px">İnternet bağlantınızı kontrol edip tekrar deneyin. Sorun sürerse tarayıcıyı kapatıp yeniden açın.</div>' +
-            '<button id="suffa-boot-retry" style="margin-top:8px;padding:12px 24px;border:0;border-radius:12px;background:#14532D;color:#fff;font-weight:700;font-size:14px">Yenile</button>';
+            '<button id="suffa-boot-retry" style="margin-top:8px;padding:12px 24px;border:0;border-radius:12px;background:#3C7A36;color:#fff;font-weight:700;font-size:14px">Yenile</button>';
           document.body.appendChild(box);
           var button = document.getElementById('suffa-boot-retry');
           if (button) button.onclick = function () { location.reload(); };
@@ -90,20 +90,20 @@ const guard = `
     </script>`;
 
 const webPolish = `
-    <meta name="theme-color" content="#F7F3EA" />
+    <meta name="theme-color" content="#F6F6F3" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <style id="suffa-web-polish">
       html,
       body {
-        background-color: #F7F3EA;
+        background-color: #F6F6F3;
         height: 100%;
         height: 100dvh;
         overscroll-behavior: none;
         -webkit-tap-highlight-color: transparent;
       }
       #root {
-        background-color: #F7F3EA;
+        background-color: #F6F6F3;
         height: 100%;
         height: 100dvh;
         padding-top: env(safe-area-inset-top);

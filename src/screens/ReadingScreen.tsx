@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
 import {
   addCardIfMissing,
@@ -358,17 +358,17 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
                 {detail.lemma_id ? (
                   detail.is_function ? (
                     <View style={styles.learnedRow}>
-                      <Ionicons name="git-branch-outline" size={16} color="#7A5B24" />
+                      <Ionicons name="git-branch-outline" size={16} color={colors.line} />
                       <Text style={styles.learnedText}>{t('functions_learned_here')}</Text>
                     </View>
                   ) : learned.has(detail.lemma_id) ? (
                     <>
                       <View style={styles.learnedRow}>
-                        <Ionicons name="checkmark-done" size={16} color="#7A5B24" />
+                        <Ionicons name="checkmark-done" size={16} color={colors.line} />
                         <Text style={styles.learnedText}>{t('learned_in_cards')}</Text>
                       </View>
                       <Pressable onPress={handleUnlearn} style={styles.learnButton}>
-                        <Ionicons name="arrow-undo-outline" size={16} color="#7A5B24" />
+                        <Ionicons name="arrow-undo-outline" size={16} color={colors.line} />
                         <Text style={styles.learnButtonText}>{t('unmark_learned')}</Text>
                       </Pressable>
                     </>
@@ -416,12 +416,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.primary,
   },
   subtitle: {
     marginTop: 2,
     fontSize: 13,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   searchBox: {
@@ -439,6 +440,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: Platform.OS === 'web' ? 16 : 14,
+    fontFamily: fonts.regular,
     color: colors.text,
     paddingVertical: 0,
   },
@@ -471,17 +473,18 @@ const styles = StyleSheet.create({
   },
   surahNumberText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   surahName: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   surahMeta: {
     marginTop: 2,
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   surahArabic: {
@@ -512,12 +515,13 @@ const styles = StyleSheet.create({
   },
   readerTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   readerMeta: {
     marginTop: 1,
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   hintRow: {
@@ -529,6 +533,7 @@ const styles = StyleSheet.create({
   },
   hintText: {
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   verseList: {
@@ -550,7 +555,7 @@ const styles = StyleSheet.create({
   },
   verseRef: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.accent,
     letterSpacing: 0.5,
   },
@@ -572,13 +577,13 @@ const styles = StyleSheet.create({
   meal: {
     marginTop: spacing.sm,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 21,
     color: colors.textMuted,
   },
   mealMissing: {
     marginTop: spacing.sm,
-    fontSize: 12,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
   },
   glossList: {
@@ -598,6 +603,7 @@ const styles = StyleSheet.create({
   glossText: {
     flex: 1,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   glossArabic: {
@@ -610,6 +616,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     textAlign: 'center',
     fontSize: 10,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   backdrop: {
@@ -655,8 +662,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetTranslit: {
-    fontSize: 13,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
   },
   sheetSection: {
@@ -664,7 +670,7 @@ const styles = StyleSheet.create({
   },
   sheetLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -672,7 +678,7 @@ const styles = StyleSheet.create({
   },
   sheetValue: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.text,
     lineHeight: 26,
   },
@@ -695,7 +701,7 @@ const styles = StyleSheet.create({
   addButtonText: {
     color: colors.white,
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   inCardsRow: {
     marginTop: spacing.lg,
@@ -710,7 +716,7 @@ const styles = StyleSheet.create({
   inCardsText: {
     color: colors.primary,
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   learnedRow: {
     marginTop: spacing.lg,
@@ -723,9 +729,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   learnedText: {
-    color: '#7A5B24',
+    color: colors.line,
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   learnButton: {
     marginTop: spacing.sm,
@@ -742,12 +748,13 @@ const styles = StyleSheet.create({
   learnButtonText: {
     color: colors.primary,
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   sheetRef: {
     marginTop: spacing.md,
     textAlign: 'center',
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
 });

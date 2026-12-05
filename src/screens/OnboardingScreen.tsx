@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { Button } from '../components/ui';
 import type { Lang } from '../i18n';
 import type { Settings } from '../db';
@@ -203,13 +203,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 26,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
     letterSpacing: -0.4,
   },
   body: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 21,
     color: colors.textMuted,
   },
@@ -217,7 +218,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1.1,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -243,16 +244,17 @@ const styles = StyleSheet.create({
   },
   optionText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.text,
   },
   optionTextSelected: {
     color: colors.primary,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   note: {
     marginTop: spacing.md,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 17,
     color: colors.textMuted,
   },

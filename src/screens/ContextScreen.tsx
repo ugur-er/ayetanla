@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, Button, Card, Loading, ProgressBar, isolateRtl } from '../components/ui';
 import {
   buildContextQuestions,
@@ -464,13 +464,14 @@ const styles = StyleSheet.create({
   },
   introTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
     textAlign: 'center',
   },
   introBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 21,
     color: colors.textMuted,
     textAlign: 'center',
@@ -478,6 +479,7 @@ const styles = StyleSheet.create({
   introNote: {
     marginTop: spacing.md,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 18,
     color: colors.textMuted,
     textAlign: 'center',
@@ -485,7 +487,7 @@ const styles = StyleSheet.create({
   modeLabel: {
     marginBottom: spacing.sm,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -514,12 +516,13 @@ const styles = StyleSheet.create({
   },
   modeTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   modeNote: {
     marginTop: 2,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 17,
     color: colors.textMuted,
   },
@@ -546,12 +549,13 @@ const styles = StyleSheet.create({
   },
   methodNumber: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#7A5B24',
+    fontFamily: fonts.bold,
+    color: colors.line,
   },
   methodText: {
     flex: 1,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 19,
     color: colors.text,
   },
@@ -571,7 +575,7 @@ const styles = StyleSheet.create({
   summaryMode: {
     marginBottom: spacing.xs,
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -595,12 +599,12 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
   },
   counter: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   verseCard: {
@@ -624,12 +628,12 @@ const styles = StyleSheet.create({
   },
   verseBadgeText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   verseKey: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.textMuted,
   },
   targetRow: {
@@ -641,44 +645,47 @@ const styles = StyleSheet.create({
   },
   targetWord: {
     fontSize: 30,
+    fontFamily: fonts.regular,
     lineHeight: 52,
     color: colors.primary,
   },
   targetTranslit: {
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   verseText: {
     marginTop: spacing.sm,
     fontSize: 27,
+    fontFamily: fonts.regular,
     lineHeight: 50,
     textAlign: 'right',
     color: colors.text,
   },
   verseBlank: {
     color: colors.accent,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   verseAnswer: {
     color: colors.primary,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   meal: {
     marginTop: spacing.sm,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
   },
   mealMuted: {
     marginTop: spacing.sm,
-    fontSize: 12,
+    fontFamily: fonts.italic,
     color: colors.textMuted,
-    fontStyle: 'italic',
   },
   mealLabel: {
     marginTop: spacing.md,
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -686,28 +693,30 @@ const styles = StyleSheet.create({
   mealText: {
     marginTop: spacing.xs,
     fontSize: 15,
+    fontFamily: fonts.regular,
     lineHeight: 23,
     color: colors.text,
   },
   reverseHint: {
     marginTop: 2,
     fontSize: 11,
+    fontFamily: fonts.regular,
     lineHeight: 16,
     color: colors.textMuted,
   },
   mealBlank: {
     color: colors.accent,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   mealAnswer: {
     color: colors.primary,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   questionLabel: {
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -743,6 +752,7 @@ const styles = StyleSheet.create({
   optionText: {
     flex: 1,
     fontSize: 24,
+    fontFamily: fonts.regular,
     lineHeight: 44,
     textAlign: 'right',
     color: colors.text,
@@ -750,6 +760,7 @@ const styles = StyleSheet.create({
   optionTextTr: {
     flex: 1,
     fontSize: 15,
+    fontFamily: fonts.regular,
     lineHeight: 22,
     color: colors.text,
   },
@@ -774,7 +785,7 @@ const styles = StyleSheet.create({
   },
   feedbackTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   feedbackCorrect: {
     color: colors.success,
@@ -785,12 +796,14 @@ const styles = StyleSheet.create({
   feedbackAnswer: {
     marginTop: spacing.sm,
     fontSize: 15,
+    fontFamily: fonts.regular,
     lineHeight: 22,
     color: colors.text,
   },
   feedbackTranslit: {
     marginTop: 2,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   nextButton: {

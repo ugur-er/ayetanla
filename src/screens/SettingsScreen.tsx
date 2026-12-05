@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { Card, ConfirmModal, SectionTitle } from '../components/ui';
 import {
   DAILY_NEW_MAX,
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.primary,
     marginTop: spacing.sm,
   },
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   },
   segmentText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   segmentTextActive: {
@@ -319,12 +319,13 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   rowNote: {
     marginTop: 4,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 18,
     color: colors.textMuted,
   },
@@ -354,7 +355,7 @@ const styles = StyleSheet.create({
     minWidth: 24,
     textAlign: 'center',
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   chips: {
@@ -377,7 +378,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   chipTextActive: {
@@ -397,13 +398,13 @@ const styles = StyleSheet.create({
   },
   smallStatValue: {
     fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
   },
   smallStatLabel: {
     marginTop: 2,
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -437,7 +438,7 @@ const styles = StyleSheet.create({
   },
   apkButtonText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.white,
   },
   resetButton: {
@@ -454,11 +455,12 @@ const styles = StyleSheet.create({
   },
   resetText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.danger,
   },
   body: {
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
   },
@@ -466,12 +468,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     fontSize: 11,
     color: colors.accent,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   footer: {
     marginTop: spacing.xl,
     textAlign: 'center',
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
 });

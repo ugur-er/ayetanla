@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, Pill, ProgressBar, isolateRtl } from '../components/ui';
 import {
   applyGrade,
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   },
   hintText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   hintTextWarn: {
@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
   },
   milestoneText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   progressWrap: {
@@ -439,14 +439,14 @@ const styles = StyleSheet.create({
   },
   progressTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
   },
   progressCount: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   scroll: {
@@ -474,8 +474,7 @@ const styles = StyleSheet.create({
   },
   cardTranslit: {
     textAlign: 'center',
-    fontSize: 14,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
   },
   revealHint: {
@@ -485,6 +484,7 @@ const styles = StyleSheet.create({
   },
   revealHintText: {
     fontSize: 13,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   answer: {
@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
   },
   meaning: {
     fontSize: 24,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
     textAlign: 'center',
     lineHeight: 32,
@@ -500,6 +500,7 @@ const styles = StyleSheet.create({
   meta: {
     marginTop: spacing.sm,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -511,7 +512,7 @@ const styles = StyleSheet.create({
   },
   exampleLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -531,19 +532,21 @@ const styles = StyleSheet.create({
   exampleMeal: {
     marginTop: spacing.sm,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
   },
   exampleRef: {
     marginTop: 6,
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.accent,
   },
   footnote: {
     marginTop: spacing.lg,
     textAlign: 'center',
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   ratingRow: {
@@ -563,12 +566,12 @@ const styles = StyleSheet.create({
   },
   ratingLabel: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   ratingInterval: {
     marginTop: 2,
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     opacity: 0.8,
   },
   bottomHint: {
@@ -578,6 +581,7 @@ const styles = StyleSheet.create({
   },
   bottomHintText: {
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   gradedFooter: {
@@ -588,6 +592,7 @@ const styles = StyleSheet.create({
   },
   gradedNote: {
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 18,
     color: colors.textMuted,
     textAlign: 'center',
@@ -603,7 +608,7 @@ const styles = StyleSheet.create({
   },
   continueButtonText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.white,
   },
   browseButton: {
@@ -617,7 +622,7 @@ const styles = StyleSheet.create({
   },
   browseButtonText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   learnButton: {
@@ -635,13 +640,13 @@ const styles = StyleSheet.create({
   },
   learnButtonText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   doneLearned: {
     marginTop: 6,
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.primary,
     textAlign: 'center',
   },
@@ -662,13 +667,14 @@ const styles = StyleSheet.create({
   },
   doneTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
     textAlign: 'center',
   },
   doneBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -682,6 +688,6 @@ const styles = StyleSheet.create({
   doneButtonText: {
     color: colors.white,
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 });

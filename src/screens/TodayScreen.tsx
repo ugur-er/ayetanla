@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, Card, ProgressBar, Pill, isolateRtl } from '../components/ui';
 import {
   addCardIfMissing,
@@ -135,7 +135,9 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.brand}>Suffa</Text>
+          <View style={styles.brandGlow}>
+            <Text style={styles.brand}>Suffa</Text>
+          </View>
           <Text style={styles.greeting}>
             {t(greetingKey())} — {t('tagline')}
           </Text>
@@ -150,7 +152,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
           <Text style={styles.heroLabel}>{t('quest_label')}</Text>
           {settings.showStreak ? (
             <View style={styles.questStreak}>
-              <Ionicons name="calendar-outline" size={13} color="#F2D9A6" />
+              <Ionicons name="calendar-outline" size={13} color={colors.primary} />
               <Text style={styles.questStreakText}>{t('quest_week', { n: stats?.weekActive ?? 0 })}</Text>
             </View>
           ) : null}
@@ -201,14 +203,14 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
         {quest?.completed ? (
           <View style={[styles.heroButton, styles.heroButtonDone]}>
             <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
-            <Text style={styles.heroButtonText}>{t('quest_done')}</Text>
+            <Text style={[styles.heroButtonText, styles.heroButtonTextDone]}>{t('quest_done')}</Text>
           </View>
         ) : quest && quest.coreDone ? (
           <Pressable
             onPress={handleBonus}
             style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.85 : 1 }]}
           >
-            <Ionicons name="sparkles" size={18} color={colors.primary} />
+            <Ionicons name="sparkles" size={18} color={colors.white} />
             <Text style={styles.heroButtonText}>{t('quest_bonus_start')}</Text>
           </Pressable>
         ) : (
@@ -223,7 +225,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
             <Ionicons
               name={planCount === 0 ? 'checkmark-circle-outline' : 'play'}
               size={18}
-              color={colors.primary}
+              color={colors.white}
             />
             <Text style={styles.heroButtonText}>
               {planCount === 0 ? t('no_cards_title') : t('quest_start')}
@@ -299,7 +301,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
           hint={t('coverage_learned_hint')}
           pct={stats?.learnedCoverage ?? 0}
           lang={lang}
-          color="#7A5B24"
+          color={colors.line}
           track={colors.accentSoft}
         />
       </View>
@@ -442,7 +444,7 @@ function QuestStep({ label, detail, done }: { label: string; detail: string; don
         <Ionicons
           name={done ? 'checkmark' : 'ellipse-outline'}
           size={done ? 14 : 15}
-          color={done ? colors.primary : 'rgba(255,255,255,0.6)'}
+          color={done ? colors.white : colors.textMuted}
         />
       </View>
       <Text style={[styles.questStepLabel, done && styles.questStepLabelDone]} numberOfLines={1}>
@@ -512,13 +514,24 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontSize: 30,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     letterSpacing: -0.5,
-    color: colors.primary,
+    color: colors.text,
+  },
+  /** Ambalajdaki logonun arkasındaki pastel yeşil ışıltı */
+  brandGlow: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#D6ECCB',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 2,
+    marginLeft: -spacing.xs,
+    marginBottom: 2,
   },
   greeting: {
     marginTop: 2,
     fontSize: 13,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
     maxWidth: 280,
   },
@@ -532,14 +545,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   hero: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
     padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   heroLabel: {
-    color: '#C9DEC9',
+    color: colors.text,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1.1,
     textTransform: 'uppercase',
   },
@@ -552,51 +567,55 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: colors.primarySoft,
     borderRadius: radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
   questStreakText: {
-    color: '#F2D9A6',
+    color: colors.primary,
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   questSteps: {
     marginTop: spacing.md,
-    gap: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
   questStep: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
+    paddingVertical: 9,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
   },
   questStepIcon: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   questStepIconDone: {
-    backgroundColor: colors.white,
-    borderColor: colors.white,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   questStepLabel: {
     flex: 1,
-    color: colors.white,
+    color: colors.text,
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   questStepLabelDone: {
-    color: '#C9DEC9',
+    color: colors.textMuted,
   },
   questStepDetail: {
-    color: '#C9DEC9',
+    color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   heroNumbers: {
     flexDirection: 'row',
@@ -609,19 +628,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroNumber: {
-    color: colors.white,
+    color: colors.text,
     fontSize: 40,
-    fontWeight: '800',
+    fontFamily: fonts.display,
   },
   heroUnit: {
-    color: '#C9DEC9',
+    color: colors.textMuted,
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   heroDivider: {
     width: 1,
     height: 30,
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: colors.border,
     marginHorizontal: spacing.lg,
   },
   heroProgress: {
@@ -633,16 +652,16 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   progressText: {
-    color: '#C9DEC9',
+    color: colors.textMuted,
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   heroBar: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.primarySoft,
   },
   heroButton: {
     marginTop: spacing.lg,
-    backgroundColor: colors.white,
+    backgroundColor: colors.primary,
     borderRadius: radius.md,
     minHeight: 50,
     flexDirection: 'row',
@@ -651,34 +670,39 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   heroButtonText: {
-    color: colors.primary,
+    color: colors.white,
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   heroHint: {
     marginTop: spacing.sm,
-    color: '#C9DEC9',
+    color: colors.textMuted,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 17,
     textAlign: 'center',
   },
   heroHintDone: {
-    color: '#F2D9A6',
-    fontWeight: '700',
+    color: colors.primary,
+    fontFamily: fonts.bold,
   },
   heroNote: {
     marginTop: spacing.sm,
-    color: '#E7F0E7',
+    color: colors.text,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 17,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: colors.accentSoft,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     overflow: 'hidden',
   },
+  heroButtonTextDone: {
+    color: colors.primary,
+  },
   heroButtonDone: {
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: colors.primarySoft,
   },
   pathCard: {
     marginTop: spacing.md,
@@ -691,7 +715,7 @@ const styles = StyleSheet.create({
   },
   pathCurrent: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   pathRow: {
@@ -727,12 +751,12 @@ const styles = StyleSheet.create({
   },
   pathLabel: {
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.textMuted,
   },
   pathLabelActive: {
     color: colors.primary,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   pathBar: {
     marginTop: 2,
@@ -755,12 +779,12 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   statLabel: {
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -780,7 +804,7 @@ const styles = StyleSheet.create({
   },
   coverageTitle: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -795,12 +819,12 @@ const styles = StyleSheet.create({
   },
   coverageLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   coverageValue: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
   },
   coverageTrack: {
     height: 8,
@@ -813,6 +837,7 @@ const styles = StyleSheet.create({
   },
   coverageHint: {
     fontSize: 11,
+    fontFamily: fonts.regular,
     lineHeight: 15,
     color: colors.textMuted,
   },
@@ -827,7 +852,7 @@ const styles = StyleSheet.create({
   },
   functionCount: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   functionTrack: {
@@ -839,7 +864,7 @@ const styles = StyleSheet.create({
   functionFill: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#B9892F',
+    backgroundColor: colors.accent,
   },
   cardsRow: {
     marginTop: spacing.md,
@@ -865,12 +890,13 @@ const styles = StyleSheet.create({
   },
   cardsTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   cardsMeta: {
     marginTop: 2,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   wordCard: {
@@ -879,7 +905,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: '#E8D9BE',
+    borderColor: colors.border,
   },
   wordHeader: {
     flexDirection: 'row',
@@ -888,10 +914,10 @@ const styles = StyleSheet.create({
   },
   wordLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1.1,
     textTransform: 'uppercase',
-    color: '#7A5B24',
+    color: colors.line,
   },
   wordArabic: {
     marginTop: spacing.sm,
@@ -899,14 +925,13 @@ const styles = StyleSheet.create({
   },
   wordTranslit: {
     marginTop: 2,
-    fontSize: 13,
+    fontFamily: fonts.italic,
     color: colors.textMuted,
-    fontStyle: 'italic',
   },
   wordMeaning: {
     marginTop: spacing.xs,
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   wordMeta: {
@@ -915,6 +940,7 @@ const styles = StyleSheet.create({
   },
   wordMetaText: {
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   wordButton: {
@@ -929,7 +955,7 @@ const styles = StyleSheet.create({
   },
   wordButtonText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   readCard: {
@@ -950,12 +976,13 @@ const styles = StyleSheet.create({
   },
   readTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   readSubtitle: {
     marginTop: 2,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   readButton: {
@@ -969,8 +996,7 @@ const styles = StyleSheet.create({
   footerNote: {
     marginTop: spacing.xl,
     textAlign: 'center',
-    fontSize: 11,
+    fontFamily: fonts.italic,
     color: colors.textMuted,
-    fontStyle: 'italic',
   },
 });

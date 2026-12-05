@@ -4,7 +4,7 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n';
 import { useAppSettings } from '../../context/settings';
-import { colors } from '../../theme';
+import { colors, fonts } from '../../theme';
 
 export default function TabsLayout() {
   const { t } = useI18n();
@@ -24,7 +24,7 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: '700',
+          fontFamily: fonts.bold,
           lineHeight: 14,
         },
         tabBarHideOnKeyboard: true,

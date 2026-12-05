@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, radius, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { ArabicText, Button, Card, EmptyState, Loading, ProgressBar } from '../components/ui';
 import { addMissed, buildQuiz, getTierProgress, type QuizQuestion, type Settings } from '../db';
 
@@ -446,13 +446,14 @@ const styles = StyleSheet.create({
   },
   introTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.text,
     textAlign: 'center',
   },
   introBody: {
     marginTop: spacing.sm,
     fontSize: 14,
+    fontFamily: fonts.regular,
     lineHeight: 21,
     color: colors.textMuted,
     textAlign: 'center',
@@ -461,13 +462,14 @@ const styles = StyleSheet.create({
   introNote: {
     marginTop: spacing.lg,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.accent,
     textAlign: 'center',
   },
   roundBadge: {
     marginBottom: spacing.xs,
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.accent,
@@ -475,6 +477,7 @@ const styles = StyleSheet.create({
   retryNote: {
     marginTop: spacing.md,
     fontSize: 13,
+    fontFamily: fonts.regular,
     lineHeight: 20,
     color: colors.textMuted,
     textAlign: 'center',
@@ -484,7 +487,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     fontSize: 13,
     lineHeight: 20,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.primary,
     textAlign: 'center',
     maxWidth: 320,
@@ -512,12 +515,13 @@ const styles = StyleSheet.create({
   },
   modeTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   modeNote: {
     marginTop: 2,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 17,
     color: colors.textMuted,
   },
@@ -527,7 +531,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginTop: spacing.xl,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     color: colors.textMuted,
@@ -536,6 +540,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: spacing.sm,
     fontSize: 12,
+    fontFamily: fonts.regular,
     lineHeight: 17,
     color: colors.textMuted,
   },
@@ -558,12 +563,12 @@ const styles = StyleSheet.create({
   },
   tierTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   tierPct: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
     color: colors.primary,
   },
   tierFooter: {
@@ -574,6 +579,7 @@ const styles = StyleSheet.create({
   tierMeta: {
     flex: 1,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   resultProgress: {
@@ -611,12 +617,12 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.primary,
   },
   counter: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: colors.textMuted,
   },
   questionCard: {
@@ -626,7 +632,7 @@ const styles = StyleSheet.create({
   },
   questionLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.textMuted,
   },
   questionArabic: {
@@ -636,8 +642,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   questionTranslit: {
-    fontSize: 13,
-    fontStyle: 'italic',
+    fontFamily: fonts.italic,
     color: colors.textMuted,
   },
   options: {
@@ -670,7 +675,7 @@ const styles = StyleSheet.create({
   optionText: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.text,
   },
   optionTextCorrect: {
@@ -682,7 +687,7 @@ const styles = StyleSheet.create({
   feedback: {
     marginTop: spacing.md,
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     textAlign: 'center',
   },
   feedbackCorrect: {

@@ -5,8 +5,18 @@ import { SQLiteProvider, deleteDatabaseAsync, openDatabaseAsync } from 'expo-sql
 import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+// Yalnızca kullanılan kalınlıklar; paketin ana girişi tüm kalınlıkları
+// (≈5 MB) uygulamaya gömerdi.
+import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
+import { IBMPlexMono_400Regular_Italic } from '@expo-google-fonts/ibm-plex-mono/400Regular_Italic';
+import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
+import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
+import { IBMPlexMono_700Bold } from '@expo-google-fonts/ibm-plex-mono/700Bold';
+import { IBMPlexMono_700Bold_Italic } from '@expo-google-fonts/ibm-plex-mono/700Bold_Italic';
+import { Montserrat_800ExtraBold } from '@expo-google-fonts/montserrat/800ExtraBold';
 import { I18nProvider } from '../i18n';
-import { colors, spacing } from '../theme';
+import { colors, fonts, spacing } from '../theme';
 import { initUserSchema } from '../db';
 import { SettingsProvider, useAppSettings } from '../context/settings';
 import { CONTENT_VERSION } from '../content-version';
@@ -453,6 +463,26 @@ function ContentGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    IBMPlexMono_400Regular,
+    IBMPlexMono_400Regular_Italic,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_600SemiBold,
+    IBMPlexMono_700Bold,
+    IBMPlexMono_700Bold_Italic,
+    Montserrat_800ExtraBold,
+  });
+
+  // Yazı tipleri yüklenemezse sistem yazı tipiyle devam edilir.
+  if (!fontsLoaded && !fontError) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <BootScreen />
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
@@ -521,43 +551,48 @@ const styles = StyleSheet.create({
   },
   bootBrand: {
     fontSize: 40,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.primary,
     letterSpacing: -1,
   },
   bootTagline: {
     marginTop: spacing.xs,
     fontSize: 13,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
     textAlign: 'center',
   },
   bootText: {
     marginTop: spacing.md,
     fontSize: 13,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
   },
   bootHint: {
     marginTop: spacing.sm,
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
     textAlign: 'center',
     opacity: 0.7,
   },
   errorTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.display,
     color: colors.danger,
     textAlign: 'center',
   },
   errorBody: {
     marginTop: spacing.sm,
     fontSize: 12,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
     textAlign: 'center',
   },
   errorHint: {
     marginTop: spacing.md,
     fontSize: 11,
+    fontFamily: fonts.regular,
     color: colors.textMuted,
     textAlign: 'center',
     opacity: 0.7,
@@ -571,7 +606,7 @@ const styles = StyleSheet.create({
   },
   retryText: {
     color: colors.white,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   secondaryAction: {
     marginTop: spacing.sm,
@@ -580,7 +615,7 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     color: colors.primary,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     fontSize: 12,
   },
 });
