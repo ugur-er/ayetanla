@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { ArabicText, Button, Card, Loading, ProgressBar } from '../components/ui';
+import { ArabicText, Button, Card, Loading, ProgressBar, isolateRtl } from '../components/ui';
 import {
   buildContextQuestions,
   buildReverseContextQuestions,
@@ -254,6 +254,17 @@ export function ContextScreen({ settings, onRoundComplete }: Props) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.topRow}>
+        <Pressable
+          onPress={() => {
+            setPhase('intro');
+            setSelected(null);
+          }}
+          hitSlop={10}
+          accessibilityLabel={t('back')}
+          style={styles.backButton}
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
+        </Pressable>
         <Text style={styles.title}>{t('context_title')}</Text>
         <Text style={styles.counter}>
           {index + 1} / {items.length}
@@ -393,8 +404,8 @@ export function ContextScreen({ settings, onRoundComplete }: Props) {
           </View>
           <Text style={styles.feedbackAnswer}>
             {isReverse
-              ? t('context_reverse_answer', { arabic: item.surface, meaning })
-              : t('context_answer', { word: item.lemma.arabic, meaning })}
+              ? t('context_reverse_answer', { arabic: isolateRtl(item.surface), meaning })
+              : t('context_answer', { word: isolateRtl(item.lemma.arabic), meaning })}
           </Text>
           {item.lemma.translit ? (
             <Text style={styles.feedbackTranslit}>{item.lemma.translit}</Text>
@@ -561,10 +572,21 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.sm,
     marginBottom: spacing.sm,
   },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: {
+    flex: 1,
     fontSize: 22,
     fontWeight: '800',
     color: colors.text,

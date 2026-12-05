@@ -13,9 +13,14 @@ export default function FunctionsRoute() {
     void markQuestBonus(db);
   }, [db]);
 
+  const close = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [router]);
+
   return (
     <FunctionWordsScreen
-      onClose={() => router.back()}
+      onClose={close}
       onRoundComplete={isBonus ? complete : undefined}
     />
   );

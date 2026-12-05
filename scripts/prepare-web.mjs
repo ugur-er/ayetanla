@@ -89,16 +89,76 @@ const guard = `
       })();
     </script>`;
 
+const webPolish = `
+    <meta name="theme-color" content="#F7F3EA" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <style id="suffa-web-polish">
+      html,
+      body {
+        background-color: #F7F3EA;
+        height: 100%;
+        height: 100dvh;
+        overscroll-behavior: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #root {
+        background-color: #F7F3EA;
+        height: 100%;
+        height: 100dvh;
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+        box-sizing: border-box;
+      }
+      input:focus {
+        outline: none;
+      }
+    </style>`;
+
+const SPA_ROUTES = ['read', 'context', 'quiz', 'settings', 'cards', 'roots', 'functions', 'review'];
+
 let html = await readFile(indexPath, 'utf8');
+let changed = false;
+
+if (html.includes('<html lang="en">')) {
+  html = html.replace('<html lang="en">', '<html lang="tr">');
+  changed = true;
+}
+
+if (html.includes('name="viewport"') && !html.includes('viewport-fit=cover')) {
+  html = html.replace(
+    /(<meta\s+name="viewport"\s+content="[^"]*)"/,
+    '$1, viewport-fit=cover"',
+  );
+  changed = true;
+}
+
+if (!html.includes('suffa-web-polish')) {
+  if (!html.includes('</head>')) {
+    throw new Error('index.html içinde </head> bulunamadı.');
+  }
+  html = html.replace('</head>', `${webPolish}\n  </head>`);
+  changed = true;
+}
+
 if (!html.includes('suffa-chunk-reload')) {
   if (!html.includes('</head>')) {
     throw new Error('index.html içinde </head> bulunamadı.');
   }
   html = html.replace('</head>', `${guard}\n  </head>`);
+  changed = true;
+}
+
+if (changed) {
   await writeFile(indexPath, html);
 }
 
 await copyFile(indexPath, path.join(dist, '404.html'));
+for (const route of SPA_ROUTES) {
+  await copyFile(indexPath, path.join(dist, `${route}.html`));
+}
 await writeFile(path.join(dist, '.nojekyll'), '');
 
 console.log(`Web çıktısı hazır: ${dist}`);

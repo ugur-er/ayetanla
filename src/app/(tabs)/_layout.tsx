@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../../i18n';
@@ -19,10 +20,12 @@ export default function TabsLayout() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           display: settings.onboarded ? 'flex' : 'none',
+          ...(Platform.OS === 'web' ? { height: 58 } : {}),
         },
         tabBarLabelStyle: {
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: '700',
+          lineHeight: 14,
         },
         tabBarHideOnKeyboard: true,
       }}

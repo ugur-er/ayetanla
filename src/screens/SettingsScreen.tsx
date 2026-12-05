@@ -1,10 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';import { useI18n } from '../i18n';
+import { Ionicons } from '@expo/vector-icons';
+import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { Card, SectionTitle } from '../components/ui';
+import { Card, ConfirmModal, SectionTitle } from '../components/ui';
 import { getContentCounts, getContentVersion, getStats, resetProgress, type Settings, type Stats } from '../db';
 import { STAGES, stageLabelKey } from '../stages';
 
@@ -19,6 +20,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [version, setVersion] = useState<string>('');
   const [counts, setCounts] = useState<{ lemmas: number; roots: number; verses: number } | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const load = async () => {
     const [s, v, c] = await Promise.all([
@@ -39,18 +41,17 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
   );
 
   const confirmReset = () => {
-    Alert.alert(t('settings_reset'), t('settings_reset_confirm'), [
-      { text: t('settings_cancel'), style: 'cancel' },
-      {
-        text: t('settings_reset'),
-        style: 'destructive',
-        onPress: async () => {
-          await resetProgress(db);
-          await load();
-        },
-      },
-    ]);
+    setConfirmOpen(true);
   };
+
+  const handleConfirmReset = async () => {
+    setConfirmOpen(false);
+    await resetProgress(db);
+    await load();
+  };
+
+  const formatPct = (value: number) =>
+    lang === 'tr' ? `%${value.toFixed(1)}` : `${value.toFixed(1)}%`;
 
   const changeDaily = (delta: number) => {
     const next = Math.max(5, Math.min(40, settings.dailyNew + delta));
@@ -145,11 +146,11 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
           <SmallStat label={t('stat_streak')} value={`${stats?.streak ?? 0}`} />
           <SmallStat
             label={t('coverage_reviewed')}
-            value={`%${(stats?.reviewedCoverage ?? 0).toFixed(1)}`}
+            value={formatPct(stats?.reviewedCoverage ?? 0)}
           />
           <SmallStat
             label={t('coverage_learned')}
-            value={`%${(stats?.learnedCoverage ?? 0).toFixed(1)}`}
+            value={formatPct(stats?.learnedCoverage ?? 0)}
           />
         </View>
         <Pressable onPress={confirmReset} style={styles.resetButton}>
@@ -177,6 +178,17 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
       </Card>
 
       <Text style={styles.footer}>Suffa · 0.1.0 · {lang === 'tr' ? 'Ücretsiz, reklamsız' : 'Free, no ads'}</Text>
+
+      <ConfirmModal
+        visible={confirmOpen}
+        title={t('settings_reset')}
+        body={t('settings_reset_confirm')}
+        cancelLabel={t('settings_cancel')}
+        confirmLabel={t('settings_reset')}
+        destructive
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void handleConfirmReset()}
+      />
     </ScrollView>
   );
 }

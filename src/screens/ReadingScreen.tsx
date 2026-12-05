@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { ArabicText, EmptyState, Loading, Pill } from '../components/ui';
+import { ArabicText, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
 import {
   addCardIfMissing,
   getKnownLemmaIds,
@@ -218,7 +218,9 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
               <View style={{ flex: 1 }}>
                 <Text style={styles.surahName}>{surahTitle(item, lang)}</Text>
                 <Text style={styles.surahMeta}>
-                  {item.verses_count} {t('verse_short')} · {revelationLabel(item.revelation_place, t)}
+                  {item.verses_count}{' '}
+                  {lang === 'en' && item.verses_count !== 1 ? t('verses') : t('verse_short')} ·{' '}
+                  {revelationLabel(item.revelation_place, t)}
                 </Text>
               </View>
               <ArabicText style={styles.surahArabic}>{item.name_arabic}</ArabicText>
@@ -241,7 +243,9 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
             {current ? `${current.number}. ${surahTitle(current, lang)}` : ''}
           </Text>
           <Text style={styles.readerMeta}>
-            {current ? `${current.verses_count} ${t('verse_short')} · ${revelationLabel(current.revelation_place, t)}` : ''}
+            {current
+              ? `${current.verses_count} ${lang === 'en' && current.verses_count !== 1 ? t('verses') : t('verse_short')} · ${revelationLabel(current.revelation_place, t)}`
+              : ''}
           </Text>
         </View>
         <Pressable onPress={toggleGlosses} hitSlop={10} style={[styles.iconButton, showGlosses && styles.iconButtonActive]}>
@@ -345,7 +349,7 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
                 </View>
 
                 <View style={styles.sheetMetaRow}>
-                  {detail.root ? <Pill label={`${t('root')}: ${detail.root}`} tone="gold" /> : null}
+                  {detail.root ? <Pill label={`${t('root')}: ${isolateRtl(detail.root)}`} tone="gold" /> : null}
                   {detail.occurrences ? (
                     <Pill label={`${detail.occurrences} ${t('occurrences')}`} tone="green" />
                   ) : null}
@@ -434,7 +438,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: Platform.OS === 'web' ? 16 : 14,
     color: colors.text,
     paddingVertical: 0,
   },
@@ -654,7 +658,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontStyle: 'italic',
     color: colors.textMuted,
-    textAlign: 'right',
   },
   sheetSection: {
     marginTop: spacing.md,

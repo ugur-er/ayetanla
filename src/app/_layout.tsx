@@ -71,16 +71,37 @@ function probeOpfsAccess(): Promise<boolean> {
       resolve(false);
       return;
     }
+    const probeName = `__suffa_probe_${Math.random().toString(36).slice(2)}__`;
     const source = `
-      self.onmessage = async () => {
+      self.onmessage = async (event) => {
+        const name = event.data;
+        let root;
+        let access;
         try {
-          const root = await navigator.storage.getDirectory();
-          const handle = await root.getFileHandle('__suffa_probe__', { create: true });
-          const access = await handle.createSyncAccessHandle();
-          access.close();
-          await root.removeEntry('__suffa_probe__');
+          root = await navigator.storage.getDirectory();
+          const handle = await root.getFileHandle(name, { create: true });
+          access = await handle.createSyncAccessHandle();
+          const closeResult = access.close();
+          if (closeResult && typeof closeResult.then === 'function') {
+            await closeResult;
+          }
+          access = undefined;
+          await root.removeEntry(name).catch(() => undefined);
           self.postMessage(true);
         } catch (error) {
+          if (access) {
+            try {
+              const closeResult = access.close();
+              if (closeResult && typeof closeResult.then === 'function') {
+                await closeResult;
+              }
+            } catch {
+              // yok say
+            }
+          }
+          if (root) {
+            await root.removeEntry(name).catch(() => undefined);
+          }
           self.postMessage(false);
         }
       };
@@ -111,22 +132,8 @@ function probeOpfsAccess(): Promise<boolean> {
     timer = setTimeout(() => finish(false), 6_000);
     worker.onmessage = (event) => finish(event.data === true);
     worker.onerror = () => finish(false);
-    worker.postMessage('probe');
+    worker.postMessage(probeName);
   });
-}
-
-/** Tarayıcıdan kalıcı depolama izni ister (desteklemiyorsa sessizce geçer). */
-async function requestPersistentStorage(): Promise<void> {
-  try {
-    const storage = (globalThis.navigator as Navigator & {
-      storage?: { persist?: () => Promise<boolean> };
-    }).storage;
-    if (storage && typeof storage.persist === 'function') {
-      await storage.persist();
-    }
-  } catch {
-    // izin verilmezse sorun değil
-  }
 }
 
 /** Yerel platformda içerik sürüm işaretini okur. */
@@ -196,7 +203,7 @@ const LOCK_HINT = 'Diğer sekmeleri kapatmanız yeterli; ilerlemeniz silinmez.';
 
 function isLockError(error: unknown): boolean {
   const raw = error instanceof Error ? error.message : String(error);
-  return /NoModificationAllowed|Invalid platform file handle|Invalid VFS state|another tab|Access Handles cannot be created|another open Access Handle|database is locked|kilitli/i.test(
+  return /NoModificationAllowed|InvalidStateError|The object is in an invalid state|Invalid platform file handle|Invalid VFS state|another tab|Access Handles cannot be created|another open Access Handle|database is locked|kilitli/i.test(
     raw,
   );
 }
@@ -391,7 +398,6 @@ function ContentGate({ children }: { children: React.ReactNode }) {
             }
             return;
           }
-          void requestPersistentStorage();
 
           const inspection = await withTimeout(
             inspectWebContent(),
@@ -472,6 +478,19 @@ export default function RootLayout() {
 
 function LocalizedApp() {
   const { settings } = useAppSettings();
+
+  useEffect(() => {
+    if (!IS_WEB) return;
+    try {
+      const doc = (globalThis as { document?: { documentElement?: { lang?: string } } }).document;
+      if (doc?.documentElement) {
+        doc.documentElement.lang = settings.lang;
+      }
+    } catch {
+      // tarayıcı dışında yok say
+    }
+  }, [settings.lang]);
+
   return (
     <I18nProvider lang={settings.lang}>
       <AppNavigator />

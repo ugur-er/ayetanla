@@ -336,6 +336,18 @@ export function QuizScreen({ settings }: Props) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.topRow}>
+        <Pressable
+          onPress={() => {
+            setPhase('intro');
+            setSelected(null);
+            loadTiers();
+          }}
+          hitSlop={10}
+          accessibilityLabel={t('back')}
+          style={styles.backButton}
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
+        </Pressable>
         <Text style={styles.title}>{challengeTier != null ? t('quiz_challenge') : t('quiz_title')}</Text>
         <Text style={styles.counter}>
           {index + 1} / {questions.length}
@@ -582,11 +594,22 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.sm,
     marginBottom: spacing.sm,
     marginTop: spacing.sm,
   },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: {
+    flex: 1,
     fontSize: 24,
     fontWeight: '800',
     color: colors.primary,

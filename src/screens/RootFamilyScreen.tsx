@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { ArabicText, Button, Card, Loading, ProgressBar } from '../components/ui';
+import { ArabicText, Button, Card, Loading, ProgressBar, isolateRtl } from '../components/ui';
 import {
   buildRootQuestions,
   type RootFamilyMember,
@@ -386,7 +386,7 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete }: Props) 
             </View>
 
             <Text style={styles.feedbackRoot}>
-              {t('roots_answer_root', { root: question.root })}
+              {t('roots_answer_root', { root: isolateRtl(question.root) })}
             </Text>
             {question.kind === 'word' ? (
               <Text style={styles.feedbackRoot}>

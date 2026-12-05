@@ -32,6 +32,11 @@ export default function ReviewRoute() {
 
   if (!items) return <Loading label={t('loading_preparing')} />;
 
+  const close = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
   if (items.length === 0) {
     return (
       <View style={[styles.emptyWrap, { paddingTop: insets.top + spacing.xxl }]}>
@@ -40,14 +45,14 @@ export default function ReviewRoute() {
         </View>
         <Text style={styles.emptyTitle}>{t('no_cards_title')}</Text>
         <Text style={styles.emptyBody}>{t('no_cards_body')}</Text>
-        <Text onPress={() => router.back()} style={styles.backLink}>
+        <Text onPress={close} style={styles.backLink}>
           {t('back_home')}
         </Text>
       </View>
     );
   }
 
-  return <ReviewScreen items={items} settings={settings} onClose={() => router.back()} />;
+  return <ReviewScreen items={items} settings={settings} onClose={close} />;
 }
 
 const styles = StyleSheet.create({

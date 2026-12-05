@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { ArabicText, Pill, ProgressBar } from '../components/ui';
+import { ArabicText, Pill, ProgressBar, isolateRtl } from '../components/ui';
 import { applyGrade, getExampleVerse, markLearned, type ExampleVerse, type Settings, type StudyItem } from '../db';
 import { previewIntervals, Rating, type Grade } from '../srs';
 import { categoryLabel } from '../labels';
@@ -205,7 +205,7 @@ export function ReviewScreen({ items, settings, onClose }: Props) {
             <View style={styles.answer}>
               <Text style={styles.meaning}>{meaning || fallbackMeaning || '—'}</Text>
               <Text style={styles.meta}>
-                {item.lemma.root ? `${t('root')}: ${item.lemma.root}  ·  ` : ''}
+                {item.lemma.root ? `${t('root')}: ${isolateRtl(item.lemma.root)}  ·  ` : ''}
                 {item.lemma.occurrences} {t('occurrences')}
               </Text>
 

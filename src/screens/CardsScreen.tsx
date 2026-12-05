@@ -1,12 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { ArabicText, EmptyState, Loading, Pill } from '../components/ui';
+import { ArabicText, ConfirmModal, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
 import {
   getCards,
   getLearned,
@@ -39,6 +39,7 @@ export function CardsScreen() {
   );
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState<DeckRow | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<CardRow | null>(null);
 
   const load = useCallback(async () => {
     const [nextCards, nextLearned, nextMissed] = await Promise.all([
@@ -121,18 +122,21 @@ export function CardsScreen() {
   };
 
   const confirmRemove = (card: CardRow) => {
-    Alert.alert(t('card_remove'), `${card.arabic} · ${meaningOf(card, lang)}`, [
-      { text: t('settings_cancel'), style: 'cancel' },
-      {
-        text: t('card_remove'),
-        style: 'destructive',
-        onPress: async () => {
-          await removeCard(db, card.lemma_id);
-          setDetail(null);
-          await load();
-        },
-      },
-    ]);
+    setDetail(null);
+    setPendingRemove(card);
+  };
+
+  const handleConfirmRemove = async () => {
+    if (!pendingRemove) return;
+    const target = pendingRemove;
+    setPendingRemove(null);
+    await removeCard(db, target.lemma_id);
+    await load();
+  };
+
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
 
   if (!cards || !learned || !missed) return <Loading label={t('loading_preparing')} />;
@@ -143,13 +147,15 @@ export function CardsScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconButton}>
+        <Pressable onPress={handleBack} hitSlop={10} style={styles.iconButton}>
           <Ionicons name="chevron-back" size={20} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{activeTitle}</Text>
           <Text style={styles.subtitle}>
-            {active.length} {t('words').toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US')}
+            {lang === 'en' && active.length === 1
+              ? '1 word'
+              : `${active.length} ${t('words').toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US')}`}
           </Text>
         </View>
       </View>
@@ -243,7 +249,11 @@ export function CardsScreen() {
                     ) : (
                       <>
                         <Pill label={dueInfo(item).text} tone={dueInfo(item).tone} />
-                        {item.reps > 0 ? <Text style={styles.rowReviews}>{t('card_reviews', { n: item.reps })}</Text> : null}
+                        {item.reps > 0 ? (
+                          <Text style={styles.rowReviews}>
+                            {lang === 'en' && item.reps === 1 ? '1 review' : t('card_reviews', { n: item.reps })}
+                          </Text>
+                        ) : null}
                       </>
                     )}
                   </View>
@@ -280,7 +290,7 @@ export function CardsScreen() {
                     <Pill label={dueInfo(detail).text} tone={dueInfo(detail).tone} />
                   )}
                   <Pill label={categoryLabel(detail.category, t)} />
-                  {detail.root ? <Pill label={`${t('root')}: ${detail.root}`} tone="gold" /> : null}
+                  {detail.root ? <Pill label={`${t('root')}: ${isolateRtl(detail.root)}`} tone="gold" /> : null}
                   <Pill label={`${detail.occurrences} ${t('occurrences')}`} />
                 </View>
 
@@ -291,7 +301,9 @@ export function CardsScreen() {
                     <Text style={styles.sheetInfoText}>{missedInfo(detail)}</Text>
                   ) : (
                     <>
-                      <Text style={styles.sheetInfoText}>{t('card_reviews', { n: detail.reps })}</Text>
+                      <Text style={styles.sheetInfoText}>
+                        {lang === 'en' && detail.reps === 1 ? '1 review' : t('card_reviews', { n: detail.reps })}
+                      </Text>
                       <Text style={styles.sheetInfoText}>{t('card_added_day', { d: detail.created_day })}</Text>
                     </>
                   )}
@@ -326,6 +338,17 @@ export function CardsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <ConfirmModal
+        visible={pendingRemove != null}
+        title={t('card_remove')}
+        body={pendingRemove ? `${isolateRtl(pendingRemove.arabic)} · ${meaningOf(pendingRemove, lang)}` : undefined}
+        cancelLabel={t('settings_cancel')}
+        confirmLabel={t('card_remove')}
+        destructive
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => void handleConfirmRemove()}
+      />
     </View>
   );
 }
@@ -421,7 +444,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: Platform.OS === 'web' ? 16 : 14,
     color: colors.text,
     paddingVertical: 0,
   },

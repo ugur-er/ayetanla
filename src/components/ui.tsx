@@ -1,7 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { arabic, colors, radius, spacing } from '../theme';
+
+/** Arapça metni LTR cümle içinde bidi kaymasından korur (RLI ... PDI). */
+export function isolateRtl(text: string): string {
+  return `\u2067${text}\u2069`;
+}
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
@@ -86,6 +91,56 @@ export function EmptyState({ title, body, icon = 'leaf-outline' }: { title: stri
       <Text style={styles.emptyTitle}>{title}</Text>
       {body ? <Text style={styles.emptyBody}>{body}</Text> : null}
     </View>
+  );
+}
+
+/** Web ve yerel platformlarda tutarlı çalışan onay penceresi (`Alert.alert` web'de etkisizdir). */
+export function ConfirmModal({
+  visible,
+  title,
+  body,
+  cancelLabel,
+  confirmLabel,
+  destructive = false,
+  onCancel,
+  onConfirm,
+}: {
+  visible: boolean;
+  title: string;
+  body?: string;
+  cancelLabel: string;
+  confirmLabel: string;
+  destructive?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable style={styles.confirmBackdrop} onPress={onCancel}>
+        <Pressable style={styles.confirmCard} onPress={(e) => e.stopPropagation()}>
+          <Text style={styles.confirmTitle}>{title}</Text>
+          {body ? <Text style={styles.confirmBody}>{body}</Text> : null}
+          <View style={styles.confirmActions}>
+            <Pressable
+              onPress={onCancel}
+              style={({ pressed }) => [styles.confirmBtn, styles.confirmCancel, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.confirmCancelText}>{cancelLabel}</Text>
+            </Pressable>
+            <Pressable
+              onPress={onConfirm}
+              style={({ pressed }) => [
+                styles.confirmBtn,
+                destructive ? styles.confirmDanger : styles.confirmPrimary,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.confirmActionText}>{confirmLabel}</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -189,5 +244,66 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textMuted,
     textAlign: 'center',
+  },
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(28,25,23,0.48)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+  },
+  confirmTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  confirmBody: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textMuted,
+  },
+  confirmActions: {
+    marginTop: spacing.lg,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
+  },
+  confirmBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    minWidth: 88,
+    alignItems: 'center',
+  },
+  confirmCancel: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  confirmCancelText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  confirmPrimary: {
+    backgroundColor: colors.primary,
+  },
+  confirmDanger: {
+    backgroundColor: colors.danger,
+  },
+  confirmActionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.white,
   },
 });

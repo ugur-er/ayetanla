@@ -5,7 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { colors, radius, spacing } from '../theme';
-import { ArabicText, Card, ProgressBar, Pill } from '../components/ui';
+import { ArabicText, Card, ProgressBar, Pill, isolateRtl } from '../components/ui';
 import {
   addCardIfMissing,
   getDailyQuest,
@@ -260,6 +260,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
           label={t('coverage_reviewed')}
           hint={t('coverage_reviewed_hint')}
           pct={stats?.reviewedCoverage ?? 0}
+          lang={lang}
           color={colors.primary}
           track={colors.primarySoft}
         />
@@ -267,6 +268,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
           label={t('coverage_learned')}
           hint={t('coverage_learned_hint')}
           pct={stats?.learnedCoverage ?? 0}
+          lang={lang}
           color="#7A5B24"
           track={colors.accentSoft}
         />
@@ -303,7 +305,9 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
         <View style={{ flex: 1 }}>
           <Text style={styles.cardsTitle}>{t('my_cards')}</Text>
           <Text style={styles.cardsMeta}>
-            {stats?.introduced ?? 0} {t('words').toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US')}
+            {lang === 'en' && (stats?.introduced ?? 0) === 1
+              ? '1 word'
+              : `${stats?.introduced ?? 0} ${t('words').toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US')}`}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
@@ -342,7 +346,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onOpenReadi
           <Text style={styles.wordMeaning}>{lang === 'tr' ? word.meaning_tr : word.meaning_en}</Text>
           <View style={styles.wordMeta}>
             <Text style={styles.wordMetaText}>
-              {word.root ? `${t('root')}: ${word.root}` : ''}
+              {word.root ? `${t('root')}: ${isolateRtl(word.root)}` : ''}
               {word.root ? '  ·  ' : ''}
               {word.occurrences} {t('occurrences')}
             </Text>
@@ -407,21 +411,24 @@ function CoverageStat({
   label,
   hint,
   pct,
+  lang,
   color,
   track,
 }: {
   label: string;
   hint: string;
   pct: number;
+  lang: 'tr' | 'en';
   color: string;
   track: string;
 }) {
   const clamped = Math.max(0, Math.min(100, pct));
+  const formatted = lang === 'tr' ? `%${pct.toFixed(1)}` : `${pct.toFixed(1)}%`;
   return (
     <View style={styles.coverageRow}>
       <View style={styles.coverageLabels}>
         <Text style={styles.coverageLabel}>{label}</Text>
-        <Text style={[styles.coverageValue, { color }]}>%{pct.toFixed(1)}</Text>
+        <Text style={[styles.coverageValue, { color }]}>{formatted}</Text>
       </View>
       <View style={[styles.coverageTrack, { backgroundColor: track }]}>
         <View style={[styles.coverageFill, { width: `${clamped}%`, backgroundColor: color }]} />

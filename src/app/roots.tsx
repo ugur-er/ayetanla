@@ -15,10 +15,15 @@ export default function RootsRoute() {
     void markQuestBonus(db);
   }, [db]);
 
+  const close = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [router]);
+
   return (
     <RootFamilyScreen
       settings={settings}
-      onClose={() => router.back()}
+      onClose={close}
       onRoundComplete={isBonus ? complete : undefined}
     />
   );
