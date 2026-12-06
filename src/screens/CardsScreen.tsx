@@ -5,6 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
+import { FunctionFamilies } from '../components/FunctionFamily';
 import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, ConfirmModal, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
 import {
@@ -324,6 +325,8 @@ export function CardsScreen() {
                   {detail.root ? <Pill label={`${t('root')}: ${isolateRtl(detail.root)}`} tone="gold" /> : null}
                   <Pill label={`${detail.occurrences} ${t('occurrences')}`} />
                 </View>
+
+                {functionsMode ? <FunctionFamilies lemmaId={detail.lemma_id} /> : null}
 
                 <View style={styles.sheetInfo}>
                   {isLearnedRow(detail) ? (

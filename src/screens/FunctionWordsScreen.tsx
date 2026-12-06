@@ -5,6 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
+import { FunctionFamilies } from '../components/FunctionFamily';
 import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, Button, Card, Loading, Pill, ProgressBar } from '../components/ui';
 import {
@@ -349,6 +350,8 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
                 ))}
               </View>
             ) : null}
+
+            <FunctionFamilies lemmaId={question.lemma.id} />
 
             {question.mastered ? null : (
               <Button

@@ -350,6 +350,7 @@ const tr: Dict = {
   functions_feedback:
     'Edatlar bulundukları cümleye göre anlam kazanır. Aşağıda bu kelimenin işlev haritası var.',
   functions_senses: 'İşlev haritası',
+  functions_family: 'Ailesi ve biçimleri',
   functions_correct: 'Doğru',
   functions_wrong: 'Yanlış',
   functions_learned: 'Öğrenildi',
@@ -752,6 +753,7 @@ const en: Dict = {
   functions_feedback:
     'Particles gain meaning from their sentence. Here is the function map for this word.',
   functions_senses: 'Function map',
+  functions_family: 'Family and forms',
   functions_correct: 'Correct',
   functions_wrong: 'Wrong',
   functions_learned: 'Learned',
