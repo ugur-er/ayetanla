@@ -1,4 +1,6 @@
-# Suffa
+# Ayetanla
+
+(Kod ve paket adlarında eski ad `suffa` korunur: `app.suffa.quran`, `suffa.db`, `/suffa` adresi.)
 
 Kur'an Arapçasını okuyabilen ama anlamayan kişiler için ücretsiz kelime öğrenme uygulaması. Arapça her zaman harekeli gösterilir; arayüz Türkçe ve İngilizce'dir.
 
@@ -54,12 +56,12 @@ Web sürümü ise her push'ta otomatik yayınlanır.
 - Jekyll kapalı: `dist/.nojekyll`
 - Eski önbellek koruması: yeni sürümde silinen JS parçaları için sayfa bir kez
   önbelleği atlayarak yenilenir; JavaScript hiç yüklenemezse boş ekran yerine
-  "Suffa yüklenemedi" mesajı gösterilir.
+  "Ayetanla yüklenemedi" mesajı gösterilir.
 
 ### Web sorun giderme
 
 - İlk açılışta 14 MB içerik indirilir; yavaş bağlantıda birkaç dakika sürebilir.
-- Uygulamayı aynı anda iki sekmede açmak veritabanını kilitler. Diğer Suffa
+- Uygulamayı aynı anda iki sekmede açmak veritabanını kilitler. Diğer Ayetanla
   sekmelerini kapatıp sayfayı yenileyin.
 - Gizli/özel sekmede yerel depolama kısıtlıdır; normal sekmede açın.
 - Bozuk/yarım kalmış bir içerik kopyası algılanırsa uygulama veritabanını

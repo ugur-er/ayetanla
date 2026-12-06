@@ -72,6 +72,6 @@ jobs:
           VERSION=$(node -p "require('./app.json').expo.version")
           gh release create "android-${{ github.run_number }}" suffa.apk \
             --target "${{ github.sha }}" \
-            --title "Suffa Android ${VERSION} (${{ github.run_number }})" \
+            --title "Ayetanla Android ${VERSION} (${{ github.run_number }})" \
             --notes "Otomatik derleme: ${{ github.sha }}. Telefonuna indirip kurmak için suffa.apk dosyasını aç." \
             --latest

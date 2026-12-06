@@ -28,7 +28,7 @@ const CONTENT_MARKER = `${FileSystem.documentDirectory}content-version.txt`;
 function BootScreen() {
   return (
     <View style={styles.boot}>
-      <Text style={styles.bootBrand}>Suffa</Text>
+      <Text style={styles.bootBrand}>Ayetanla</Text>
       <Text style={styles.bootTagline}>Okuyabildiğin âyetleri artık anla</Text>
       <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
       <Text style={styles.bootText}>Hazırlanıyor…</Text>
@@ -225,7 +225,7 @@ function friendlyError(error: unknown): string {
     return 'İçerik veritabanı hazırlanamadı. Sayfayı yenileyip tekrar deneyin.';
   }
   if (isLockError(error)) {
-    return 'Uygulama başka bir sekmede açık olabilir. Diğer Suffa sekmelerini kapatıp bu sayfayı yenileyin; ilerlemeniz silinmez.';
+    return 'Uygulama başka bir sekmede açık olabilir. Diğer Ayetanla sekmelerini kapatıp bu sayfayı yenileyin; ilerlemeniz silinmez.';
   }
   if (/quota|storage.*full|out of memory|yeterli alan|disk/i.test(raw)) {
     return 'Cihazda yeterli depolama alanı yok. Tarayıcı verilerini temizleyip tekrar deneyin.';

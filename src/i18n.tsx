@@ -5,7 +5,7 @@ export type Lang = 'tr' | 'en';
 type Dict = Record<string, string>;
 
 const tr: Dict = {
-  appName: 'Suffa',
+  appName: 'Ayetanla',
   tagline: 'Okuyabildiğin âyetleri artık anla',
   tab_today: 'Bugün',
   tab_read: 'Oku',
@@ -78,13 +78,13 @@ const tr: Dict = {
   quest_extra_unavailable: 'Kök ailesi ve quiz görevleri için kartlarında en az 4 kelime olmalı.',
   quiz_quest_intro: 'Görev quizi: yalnızca kartlarındaki ve yeni kelime listendeki kelimeler sorulur.',
   settings_intro: 'Uygulama tanıtımı',
-  settings_intro_note: 'Suffa’nın bütün özelliklerini adım adım anlatan tanıtımı yeniden izle.',
+  settings_intro_note: 'Ayetanla’nın bütün özelliklerini adım adım anlatan tanıtımı yeniden izle.',
   settings_intro_open: 'Tanıtımı izle',
   intro_skip: 'Geç',
   intro_back: 'Geri',
   intro_next: 'İleri',
   intro_done: 'Başlayalım',
-  intro_1_title: 'Suffa’ya hoş geldin',
+  intro_1_title: 'Ayetanla’ya hoş geldin',
   intro_1_body: 'Kur’an’ı okuyabiliyor ama anlamıyorsan doğru yerdesin.\n\n• Kelimeler Kur’an’da geçme sıklığına göre gelir: en çok geçenler önce.\n• İlk 100 kelime metnin büyük kısmını kapsar.\n• Bu tanıtım uygulamadaki her özelliği kısaca anlatır; istediğin zaman Ayarlar’dan yeniden izleyebilirsin.',
   intro_2_title: 'Günün görevi',
   intro_2_body: 'Ana ekrandaki kart her gün ne yapacağını söyler:\n\n• Tekrar: vadesi gelen kelimeler.\n• Yeni kelime: günlük hedefin kadar yeni kelime.\n• Pekiştirme: Bağlam ya da Edat turu.\n\n10 kelime çalışınca “Gün tamam”, hepsini bitirince “Tam görev”.',
@@ -132,7 +132,7 @@ const tr: Dict = {
   stage_path_learned: '{learned} / {total} kelime öğrenildi',
   stage_path_next: 'Sıradaki durak: {stage}',
   stage_path_done: 'Tüm kademeler tamam',
-  onboarding_welcome: 'Suffa’ya hoş geldin',
+  onboarding_welcome: 'Ayetanla’ya hoş geldin',
   onboarding_intro: 'Okuyabildiğin âyetleri anlamaya üç kısa adımda başla.',
   onboarding_lang_title: 'Arayüz dili',
   onboarding_lang_body: 'Menüler ve açıklamalar bu dilde görünür. Arapça her zaman harekeli kalır.',
@@ -367,7 +367,7 @@ const tr: Dict = {
   settings_title: 'Ayarlar',
   settings_language: 'Dil',
   settings_android_title: 'Android uygulaması',
-  settings_android_body: 'Suffa\'yı telefonuna uygulama olarak kur; internet olmadan da çalışır.',
+  settings_android_body: 'Ayetanla\'yı telefonuna uygulama olarak kur; internet olmadan da çalışır.',
   settings_android_button: 'APK indir',
   settings_android_install_note: 'İndirdikten sonra dosyayı aç. Telefonun izin isterse “bilinmeyen kaynaklardan yükleme”ye izin ver. Web\'deki ilerlemen uygulamaya taşınmaz.',
   settings_android_ios_note: 'Uygulama şimdilik yalnızca Android için. iPhone ve iPad\'de web sürümünü kullanmaya devam edebilirsin.',
@@ -390,12 +390,12 @@ const tr: Dict = {
     'Kelime karşılıkları: quran.com. Sûre adları: quran.com. ' +
     'Türkçeden tanıdık kelimeler: Vikisözlük köken bilgisi (kaikki.org, CC BY-SA).',
   about_body:
-    'Suffa, Mescid-i Nebevî’nin gölgeliğinde Kur’an öğrenen Ashab-ı Suffa’ya atfen hazırlandı. ' +
-    'Okuyabilen ama anlamayanlar için kelime kelime anlama yolculuğu.',
+    'Ayetanla: okuduğun âyeti anla. Kur’an’ı okuyabilen ama anlamayanlar için, en çok geçen ' +
+    'kelimelerden başlayarak kelime kelime anlama yolculuğu.',
 };
 
 const en: Dict = {
-  appName: 'Suffa',
+  appName: 'Ayetanla',
   tagline: 'Finally understand the verses you recite',
   tab_today: 'Today',
   tab_read: 'Read',
@@ -468,13 +468,13 @@ const en: Dict = {
   quest_extra_unavailable: 'Root and quiz tasks need at least 4 words in your cards.',
   quiz_quest_intro: 'Quest quiz: only words from your cards and new-word list are asked.',
   settings_intro: 'App tour',
-  settings_intro_note: 'Watch the step-by-step tour of every Suffa feature again.',
+  settings_intro_note: 'Watch the step-by-step tour of every Ayetanla feature again.',
   settings_intro_open: 'Watch the tour',
   intro_skip: 'Skip',
   intro_back: 'Back',
   intro_next: 'Next',
   intro_done: 'Let’s start',
-  intro_1_title: 'Welcome to Suffa',
+  intro_1_title: 'Welcome to Ayetanla',
   intro_1_body: 'If you can read the Quran but not understand it, you are in the right place.\n\n• Words come in order of how often they occur: the most frequent first.\n• The first 100 words cover a large part of the text.\n• This tour explains every feature briefly; you can watch it again from Settings.',
   intro_2_title: 'Today’s quest',
   intro_2_body: 'The card on the home screen tells you what to do each day:\n\n• Review: words that are due.\n• New words: as many as your daily goal.\n• Practice: a context or particle round.\n\nStudy 10 words for “Day complete”, finish all for “Full quest”.',
@@ -522,7 +522,7 @@ const en: Dict = {
   stage_path_learned: '{learned} / {total} words learned',
   stage_path_next: 'Next stop: {stage}',
   stage_path_done: 'All stages complete',
-  onboarding_welcome: 'Welcome to Suffa',
+  onboarding_welcome: 'Welcome to Ayetanla',
   onboarding_intro: 'Start understanding the verses you can already read, in three short steps.',
   onboarding_lang_title: 'Interface language',
   onboarding_lang_body:
@@ -758,7 +758,7 @@ const en: Dict = {
   settings_title: 'Settings',
   settings_language: 'Language',
   settings_android_title: 'Android app',
-  settings_android_body: 'Install Suffa on your phone as an app; it also works offline.',
+  settings_android_body: 'Install Ayetanla on your phone as an app; it also works offline.',
   settings_android_button: 'Download APK',
   settings_android_install_note: 'Open the file after downloading. If your phone asks, allow installing from unknown sources. Progress from the web version does not carry over to the app.',
   settings_android_ios_note: 'The app is Android-only for now. On iPhone and iPad you can keep using the web version.',
@@ -781,8 +781,8 @@ const en: Dict = {
     'Word glosses: quran.com. Surah names: quran.com. ' +
     'Words familiar from Turkish: Wiktionary etymologies (kaikki.org, CC BY-SA).',
   about_body:
-    'Suffa is named after the Ashab al-Suffa, the companions who learned the Quran on the shaded ' +
-    'veranda of the Prophet’s mosque. A word-by-word journey for those who can read but not yet understand.',
+    'Ayetanla means “understand the verse”. A word-by-word journey, starting from the most frequent ' +
+    'words, for those who can read the Quran but not yet understand it.',
 };
 
 const dicts: Record<Lang, Dict> = { tr, en };

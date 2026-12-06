@@ -146,7 +146,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
       <View style={styles.header}>
         <View>
           <View style={styles.brandGlow}>
-            <Text style={styles.brand}>Suffa</Text>
+            <Text style={styles.brand}>Ayetanla</Text>
           </View>
           <Text style={styles.greeting}>
             {t(greetingKey())} — {t('tagline')}

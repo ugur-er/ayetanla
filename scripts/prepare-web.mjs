@@ -73,7 +73,7 @@ const guard = `
             'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#F6F6F3;color:#1B1B1B;font-family:ui-monospace,Menlo,Consolas,monospace',
           );
           box.innerHTML =
-            '<div style="font-size:20px;font-weight:800">Suffa yüklenemedi</div>' +
+            '<div style="font-size:20px;font-weight:800">Ayetanla yüklenemedi</div>' +
             '<div style="font-size:13px;color:#57534E;max-width:320px">İnternet bağlantınızı kontrol edip tekrar deneyin. Sorun sürerse tarayıcıyı kapatıp yeniden açın.</div>' +
             '<button id="suffa-boot-retry" style="margin-top:8px;padding:12px 24px;border:0;border-radius:12px;background:#3C7A36;color:#fff;font-weight:700;font-size:14px">Yenile</button>';
           document.body.appendChild(box);

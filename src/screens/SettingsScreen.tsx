@@ -258,7 +258,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
         <Text style={styles.body}>{t('about_body')}</Text>
       </Card>
 
-      <Text style={styles.footer}>Suffa · 0.1.0 · {lang === 'tr' ? 'Ücretsiz, reklamsız' : 'Free, no ads'}</Text>
+      <Text style={styles.footer}>Ayetanla · 0.1.0 · {lang === 'tr' ? 'Ücretsiz, reklamsız' : 'Free, no ads'}</Text>
 
       <ConfirmModal
         visible={confirmOpen}
