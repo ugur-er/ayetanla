@@ -14,7 +14,7 @@
     "android": {
       "package": "app.ayetanla.quran",
       "adaptiveIcon": {
-        "backgroundColor": "#F6F6F3",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -36,8 +36,12 @@
         {
           "backgroundColor": "#F6F6F3",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 220,
-          "resizeMode": "contain"
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#111311",
+            "image": "./assets/splash-icon.png"
+          }
         }
       ]
     ]

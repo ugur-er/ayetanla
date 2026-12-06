@@ -29,12 +29,12 @@ export interface Settings {
   showStreak: boolean;
   /** Uygulama tanıtımı (öğretici) görüldü mü? */
   introSeen: boolean;
-  /** Kur'an yazısı: Arap mushafı imlâsı ya da Türk mushafı (Abay hattı). */
+  /** Kur'an yazısı: Türk mushafı (Abay hattı, varsayılan) ya da bilgisayar hattı. */
   arabicScript: ArabicScript;
 }
 
 /**
- * - uthmani: Arap mushaflarındaki Osmanî imlâ (Tanzil), cihazın yazı tipi
+ * - uthmani: "Bilgisayar hattı": Osmanî imlâ (Tanzil), cihazın yazı tipi
  * - abay: Diyanet'in Türk mushafı imlâsı, Abay hattı (Muhammet Abay)
  */
 export type ArabicScript = 'uthmani' | 'abay';
@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: true,
   showStreak: true,
   introSeen: true,
-  arabicScript: 'uthmani',
+  arabicScript: 'abay',
 };
 
 export interface LemmaRow {
@@ -411,7 +411,8 @@ export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
     showStreak: parseBool(map.get('showStreak'), DEFAULT_SETTINGS.showStreak),
     // Yeni ve mevcut kullanıcılar tanıtımı bir kez görür.
     introSeen: parseBool(map.get('introSeen'), false),
-    arabicScript: map.get('arabicScript') === 'abay' ? 'abay' : 'uthmani',
+    // Seçim yapılmamışsa Abay (Türk mushafı) kullanılır.
+    arabicScript: map.get('arabicScript') === 'uthmani' ? 'uthmani' : 'abay',
   };
 }
 

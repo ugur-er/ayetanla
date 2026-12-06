@@ -153,8 +153,6 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
           })}
         </View>
         <ArabicText style={styles.scriptSample}>{SCRIPT_SAMPLE[settings.arabicScript]}</ArabicText>
-        <Text style={styles.rowNote}>{t('settings_script_note')}</Text>
-        <Text style={styles.scriptCredit}>{t('settings_script_credit')}</Text>
       </Card>
 
       {apkMode !== 'hidden' ? (
@@ -384,13 +382,6 @@ const useStyles = makeStyles((colors) =>
       fontSize: 26,
       lineHeight: 52,
       textAlign: 'center',
-    },
-    scriptCredit: {
-      marginTop: 6,
-      fontSize: 10,
-      fontFamily: fonts.regular,
-      lineHeight: 15,
-      color: colors.textMuted,
     },
     themeItem: {
       flexDirection: 'row',
