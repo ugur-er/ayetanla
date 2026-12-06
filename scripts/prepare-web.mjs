@@ -115,7 +115,25 @@ const webPolish = `
       input:focus {
         outline: none;
       }
-    </style>`;
+      html.ayetanla-dark,
+      html.ayetanla-dark body,
+      html.ayetanla-dark #root {
+        background-color: #111311;
+        color-scheme: dark;
+      }
+    </style>
+    <script>
+      // Gece modu: JS yüklenmeden önce zemini koyulaştır ki açık renk yanıp sönmesin.
+      (function () {
+        try {
+          var mode = localStorage.getItem('ayetanla-theme');
+          var dark = mode === 'dark' || (mode !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.className += ' ayetanla-dark';
+        } catch (error) {
+          // localStorage kapalıysa açık tema
+        }
+      })();
+    </script>`;
 
 const SPA_ROUTES = ['read', 'context', 'quiz', 'settings', 'cards', 'roots', 'functions', 'review', 'familiar', 'intro'];
 

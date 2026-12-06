@@ -1,6 +1,7 @@
 import React from 'react';
 import { useRouter } from 'expo-router';
 import { useAppSettings } from '../../context/settings';
+import { useArabicScript } from '../../arabic-script';
 import { TodayScreen } from '../../screens/TodayScreen';
 import { OnboardingScreen } from '../../screens/OnboardingScreen';
 import type { BonusKind, QuestExtra } from '../../db';
@@ -8,6 +9,7 @@ import { IntroScreen } from '../../screens/IntroScreen';
 
 export default function TodayRoute() {
   const { settings, updateSettings } = useAppSettings();
+  const { version: scriptVersion } = useArabicScript();
   const router = useRouter();
 
   if (!settings.onboarded) {
@@ -32,6 +34,7 @@ export default function TodayRoute() {
 
   return (
     <TodayScreen
+      key={scriptVersion}
       settings={settings}
       onStartReview={() => router.push('/review')}
       onStartBonus={startBonus}

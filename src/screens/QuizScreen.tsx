@@ -4,8 +4,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, Button, Card, EmptyState, Loading, ProgressBar } from '../components/ui';
+import { arabicFontStyle, useArabicScript } from '../arabic-script';
 import { addMissed, buildQuiz, getTierProgress, type QuizQuestion, type Settings } from '../db';
 
 type Props = {
@@ -32,6 +33,9 @@ function pctOf(progress: TierProgress | null): number {
 }
 
 export function QuizScreen({ settings, questMode = false, onRoundComplete }: Props) {
+  const styles = useStyles();
+  const { script } = useArabicScript();
+  const colors = useColors();
   const db = useSQLiteContext();
   const router = useRouter();
   const { t, lang } = useI18n();
@@ -270,7 +274,7 @@ export function QuizScreen({ settings, questMode = false, onRoundComplete }: Pro
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.introWrap}>
         <View style={[styles.introIcon, good ? styles.goodIcon : styles.warnIcon]}>
-          <Ionicons name={good ? 'trophy-outline' : 'refresh-outline'} size={30} color={good ? colors.primary : '#8A5A18'} />
+          <Ionicons name={good ? 'trophy-outline' : 'refresh-outline'} size={30} color={good ? colors.primary : colors.warning} />
         </View>
         {round === 2 ? <Text style={styles.roundBadge}>{t('quiz_round2')}</Text> : null}
         <Text style={styles.introTitle}>{t('quiz_score', { n: summaryScore, total: summaryTotal })}</Text>
@@ -408,6 +412,7 @@ export function QuizScreen({ settings, questMode = false, onRoundComplete }: Pro
                   styles.optionText,
                   showCorrect && styles.optionTextCorrect,
                   showWrong && styles.optionTextWrong,
+                  arabicFontStyle(script, option),
                 ]}
               >
                 {option}
@@ -428,299 +433,301 @@ export function QuizScreen({ settings, questMode = false, onRoundComplete }: Pro
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  content: {
-    padding: spacing.lg,
-    paddingBottom: 120,
-  },
-  questStart: {
-    marginBottom: spacing.lg,
-  },
-  introContent: {
-    padding: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: 120,
-  },
-  introWrap: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    paddingBottom: 120,
-  },
-  introHead: {
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  introIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-  },
-  goodIcon: {
-    backgroundColor: colors.primarySoft,
-  },
-  warnIcon: {
-    backgroundColor: colors.accentSoft,
-  },
-  introTitle: {
-    fontSize: 24,
-    fontFamily: fonts.display,
-    color: colors.text,
-    textAlign: 'center',
-  },
-  introBody: {
-    marginTop: spacing.sm,
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    lineHeight: 21,
-    color: colors.textMuted,
-    textAlign: 'center',
-    maxWidth: 320,
-  },
-  introNote: {
-    marginTop: spacing.lg,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.accent,
-    textAlign: 'center',
-  },
-  roundBadge: {
-    marginBottom: spacing.xs,
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: colors.accent,
-  },
-  retryNote: {
-    marginTop: spacing.md,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    lineHeight: 20,
-    color: colors.textMuted,
-    textAlign: 'center',
-    maxWidth: 320,
-  },
-  savedNote: {
-    marginTop: spacing.md,
-    fontSize: 13,
-    lineHeight: 20,
-    fontFamily: fonts.semibold,
-    color: colors.primary,
-    textAlign: 'center',
-    maxWidth: 320,
-  },
-  modeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  modeIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modeMain: {
-    flex: 1,
-  },
-  modeTitle: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  modeNote: {
-    marginTop: 2,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 17,
-    color: colors.textMuted,
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  sectionLabel: {
-    marginTop: spacing.xl,
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  sectionNote: {
-    marginTop: 4,
-    marginBottom: spacing.sm,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 17,
-    color: colors.textMuted,
-  },
-  tierLoading: {
-    marginTop: spacing.lg,
-  },
-  tierCard: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  tierHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  tierTitle: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  tierPct: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  tierFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  tierMeta: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  resultProgress: {
-    alignSelf: 'stretch',
-    maxWidth: 320,
-    marginTop: spacing.md,
-  },
-  startButton: {
-    marginTop: spacing.xl,
-    alignSelf: 'stretch',
-    maxWidth: 320,
-  },
-  secondaryButton: {
-    marginTop: spacing.sm,
-    alignSelf: 'stretch',
-    maxWidth: 320,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    flex: 1,
-    fontSize: 24,
-    fontFamily: fonts.display,
-    color: colors.primary,
-  },
-  counter: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-  },
-  questionCard: {
-    marginTop: spacing.lg,
-    alignItems: 'center',
-    paddingVertical: spacing.xl,
-  },
-  questionLabel: {
-    fontSize: 12,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-  },
-  questionArabic: {
-    marginTop: spacing.md,
-    fontSize: 42,
-    lineHeight: 74,
-    textAlign: 'center',
-  },
-  questionTranslit: {
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  options: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    minHeight: 54,
-  },
-  optionPressed: {
-    opacity: 0.8,
-  },
-  optionCorrect: {
-    backgroundColor: colors.primarySoft,
-    borderColor: '#B7D6BE',
-  },
-  optionWrong: {
-    backgroundColor: '#FBEAE8',
-    borderColor: '#F0C9C4',
-  },
-  optionText: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-    color: colors.text,
-  },
-  optionTextCorrect: {
-    color: colors.primary,
-  },
-  optionTextWrong: {
-    color: colors.danger,
-  },
-  feedback: {
-    marginTop: spacing.md,
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    textAlign: 'center',
-  },
-  feedbackCorrect: {
-    color: colors.success,
-  },
-  feedbackWrong: {
-    color: colors.danger,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    content: {
+      padding: spacing.lg,
+      paddingBottom: 120,
+    },
+    questStart: {
+      marginBottom: spacing.lg,
+    },
+    introContent: {
+      padding: spacing.lg,
+      paddingTop: spacing.xl,
+      paddingBottom: 120,
+    },
+    introWrap: {
+      flexGrow: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      paddingBottom: 120,
+    },
+    introHead: {
+      alignItems: 'center',
+      marginBottom: spacing.lg,
+    },
+    introIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.lg,
+    },
+    goodIcon: {
+      backgroundColor: colors.primarySoft,
+    },
+    warnIcon: {
+      backgroundColor: colors.accentSoft,
+    },
+    introTitle: {
+      fontSize: 24,
+      fontFamily: fonts.display,
+      color: colors.text,
+      textAlign: 'center',
+    },
+    introBody: {
+      marginTop: spacing.sm,
+      fontSize: 14,
+      fontFamily: fonts.regular,
+      lineHeight: 21,
+      color: colors.textMuted,
+      textAlign: 'center',
+      maxWidth: 320,
+    },
+    introNote: {
+      marginTop: spacing.lg,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.accent,
+      textAlign: 'center',
+    },
+    roundBadge: {
+      marginBottom: spacing.xs,
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      letterSpacing: 1.2,
+      textTransform: 'uppercase',
+      color: colors.accent,
+    },
+    retryNote: {
+      marginTop: spacing.md,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      lineHeight: 20,
+      color: colors.textMuted,
+      textAlign: 'center',
+      maxWidth: 320,
+    },
+    savedNote: {
+      marginTop: spacing.md,
+      fontSize: 13,
+      lineHeight: 20,
+      fontFamily: fonts.semibold,
+      color: colors.primary,
+      textAlign: 'center',
+      maxWidth: 320,
+    },
+    modeCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+    },
+    modeIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modeMain: {
+      flex: 1,
+    },
+    modeTitle: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    modeNote: {
+      marginTop: 2,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 17,
+      color: colors.textMuted,
+    },
+    pressed: {
+      opacity: 0.75,
+    },
+    sectionLabel: {
+      marginTop: spacing.xl,
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      letterSpacing: 1.2,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+    },
+    sectionNote: {
+      marginTop: 4,
+      marginBottom: spacing.sm,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 17,
+      color: colors.textMuted,
+    },
+    tierLoading: {
+      marginTop: spacing.lg,
+    },
+    tierCard: {
+      marginTop: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      gap: spacing.sm,
+    },
+    tierHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    tierTitle: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    tierPct: {
+      fontSize: 18,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    tierFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    tierMeta: {
+      flex: 1,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    resultProgress: {
+      alignSelf: 'stretch',
+      maxWidth: 320,
+      marginTop: spacing.md,
+    },
+    startButton: {
+      marginTop: spacing.xl,
+      alignSelf: 'stretch',
+      maxWidth: 320,
+    },
+    secondaryButton: {
+      marginTop: spacing.sm,
+      alignSelf: 'stretch',
+      maxWidth: 320,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    backButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      flex: 1,
+      fontSize: 24,
+      fontFamily: fonts.display,
+      color: colors.primary,
+    },
+    counter: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+    },
+    questionCard: {
+      marginTop: spacing.lg,
+      alignItems: 'center',
+      paddingVertical: spacing.xl,
+    },
+    questionLabel: {
+      fontSize: 12,
+      fontFamily: fonts.semibold,
+      color: colors.textMuted,
+    },
+    questionArabic: {
+      marginTop: spacing.md,
+      fontSize: 42,
+      lineHeight: 74,
+      textAlign: 'center',
+    },
+    questionTranslit: {
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    options: {
+      marginTop: spacing.lg,
+      gap: spacing.sm,
+    },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      minHeight: 54,
+    },
+    optionPressed: {
+      opacity: 0.8,
+    },
+    optionCorrect: {
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.successBorder,
+    },
+    optionWrong: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    optionText: {
+      flex: 1,
+      fontSize: 15,
+      fontFamily: fonts.semibold,
+      color: colors.text,
+    },
+    optionTextCorrect: {
+      color: colors.primary,
+    },
+    optionTextWrong: {
+      color: colors.danger,
+    },
+    feedback: {
+      marginTop: spacing.md,
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      textAlign: 'center',
+    },
+    feedbackCorrect: {
+      color: colors.success,
+    },
+    feedbackWrong: {
+      color: colors.danger,
+    },
+  }),
+);

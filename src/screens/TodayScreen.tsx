@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, Card, ProgressBar, Pill, isolateRtl } from '../components/ui';
 import {
   addCardIfMissing,
@@ -47,6 +47,8 @@ function greetingKey(): 'greeting_morning' | 'greeting_day' | 'greeting_evening'
 }
 
 export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtra, onOpenReading, onOpenCards, onOpenFamiliar, onOpenContext, onOpenRoots, onOpenFunctions }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
@@ -244,7 +246,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
             <Ionicons
               name={quest.extra === 'quiz' ? 'flash' : 'git-network'}
               size={18}
-              color={colors.white}
+              color={colors.onPrimary}
             />
             <Text style={styles.heroButtonText}>
               {t(quest.extra === 'quiz' ? 'quest_extra_start_quiz' : 'quest_extra_start_roots')}
@@ -255,7 +257,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
             onPress={handleBonus}
             style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.85 : 1 }]}
           >
-            <Ionicons name="sparkles" size={18} color={colors.white} />
+            <Ionicons name="sparkles" size={18} color={colors.onPrimary} />
             <Text style={styles.heroButtonText}>{t('quest_bonus_start')}</Text>
           </Pressable>
         ) : (
@@ -270,7 +272,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
             <Ionicons
               name={planCount === 0 ? 'checkmark-circle-outline' : 'play'}
               size={18}
-              color={colors.white}
+              color={colors.onPrimary}
             />
             <Text style={styles.heroButtonText}>
               {planCount === 0 ? t('no_cards_title') : t('quest_start')}
@@ -471,7 +473,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
               </Text>
             </View>
             <Pressable onPress={() => onOpenReading(activeSurah.number)} hitSlop={8} style={styles.readButton}>
-              <Ionicons name="arrow-forward" size={18} color={colors.white} />
+              <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />
             </Pressable>
           </View>
         </Card>
@@ -483,13 +485,15 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
 }
 
 function QuestStep({ label, detail, done }: { label: string; detail: string; done: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.questStep}>
       <View style={[styles.questStepIcon, done && styles.questStepIconDone]}>
         <Ionicons
           name={done ? 'checkmark' : 'ellipse-outline'}
           size={done ? 14 : 15}
-          color={done ? colors.white : colors.textMuted}
+          color={done ? colors.onPrimary : colors.textMuted}
         />
       </View>
       <Text style={[styles.questStepLabel, done && styles.questStepLabelDone]} numberOfLines={1}>
@@ -515,6 +519,7 @@ function CoverageStat({
   color: string;
   track: string;
 }) {
+  const styles = useStyles();
   const clamped = Math.max(0, Math.min(100, pct));
   const formatted = lang === 'tr' ? `%${pct.toFixed(1)}` : `${pct.toFixed(1)}%`;
   return (
@@ -532,6 +537,8 @@ function CoverageStat({
 }
 
 function StatBox({ label, value, icon }: { label: string; value: string; icon: React.ComponentProps<typeof Ionicons>['name'] }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.statBox}>
       <Ionicons name={icon} size={16} color={colors.accent} />
@@ -541,507 +548,509 @@ function StatBox({ label, value, icon }: { label: string; value: string; icon: R
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  content: {
-    padding: spacing.lg,
-    paddingBottom: 120,
-  },
-  header: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  brand: {
-    fontSize: 30,
-    fontFamily: fonts.display,
-    letterSpacing: -0.5,
-    color: colors.text,
-  },
-  /** Ambalajdaki logonun arkasındaki pastel yeşil ışıltı */
-  brandGlow: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#D6ECCB',
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 2,
-    marginLeft: -spacing.xs,
-    marginBottom: 2,
-  },
-  greeting: {
-    marginTop: 2,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    maxWidth: 280,
-  },
-  logoMark: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  hero: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroLabel: {
-    color: colors.text,
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-  },
-  questTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  questStreak: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-  },
-  questStreakText: {
-    color: colors.primary,
-    fontSize: 11,
-    fontFamily: fonts.bold,
-  },
-  questSteps: {
-    marginTop: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  questStep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    paddingVertical: 9,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-  },
-  questStepIcon: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  questStepIconDone: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  questStepLabel: {
-    flex: 1,
-    color: colors.text,
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  questStepLabelDone: {
-    color: colors.textMuted,
-  },
-  questStepDetail: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontFamily: fonts.semibold,
-  },
-  heroNumbers: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-  },
-  heroStat: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-  },
-  heroNumber: {
-    color: colors.text,
-    fontSize: 40,
-    fontFamily: fonts.display,
-  },
-  heroUnit: {
-    color: colors.textMuted,
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  heroDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.lg,
-  },
-  heroProgress: {
-    marginTop: spacing.md,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  progressText: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontFamily: fonts.semibold,
-  },
-  heroBar: {
-    backgroundColor: colors.primarySoft,
-  },
-  heroButton: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  heroButtonText: {
-    color: colors.white,
-    fontSize: 15,
-    fontFamily: fonts.bold,
-  },
-  heroHint: {
-    marginTop: spacing.sm,
-    color: colors.textMuted,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 17,
-    textAlign: 'center',
-  },
-  heroHintDone: {
-    color: colors.primary,
-    fontFamily: fonts.bold,
-  },
-  heroNote: {
-    marginTop: spacing.sm,
-    color: colors.text,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 17,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    overflow: 'hidden',
-  },
-  heroButtonTextDone: {
-    color: colors.primary,
-  },
-  heroButtonDone: {
-    backgroundColor: colors.primarySoft,
-  },
-  pathCard: {
-    marginTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: 8,
-  },
-  pathCurrent: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  pathRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  pathStop: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  pathDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.border,
-  },
-  pathDotActive: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: colors.primary,
-  },
-  pathLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: colors.border,
-    marginHorizontal: 4,
-    marginBottom: 16,
-  },
-  pathLineActive: {
-    backgroundColor: colors.primary,
-  },
-  pathLabel: {
-    fontSize: 10,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-  },
-  pathLabelActive: {
-    color: colors.primary,
-    fontFamily: fonts.bold,
-  },
-  pathBar: {
-    marginTop: 2,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    alignItems: 'center',
-    gap: 4,
-  },
-  statValue: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  statLabel: {
-    fontSize: 10,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  coverageCard: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  coverageHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  coverageTitle: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  coverageRow: {
-    gap: 5,
-  },
-  coverageLabels: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  coverageLabel: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  coverageValue: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-  },
-  coverageTrack: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  coverageFill: {
-    height: 8,
-    borderRadius: 4,
-  },
-  coverageHint: {
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    lineHeight: 15,
-    color: colors.textMuted,
-  },
-  functionCard: {
-    marginTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: 8,
-  },
-  functionCount: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  functionTrack: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-    backgroundColor: colors.accentSoft,
-  },
-  functionFill: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  cardsRow: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  cardsRowPressed: {
-    opacity: 0.75,
-  },
-  cardsIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardsTitle: {
-    fontSize: 14,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  cardsMeta: {
-    marginTop: 2,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  wordCard: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  wordHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  wordLabel: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-    color: colors.line,
-  },
-  wordArabic: {
-    marginTop: spacing.sm,
-    color: colors.text,
-  },
-  wordTranslit: {
-    marginTop: 2,
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  wordMeaning: {
-    marginTop: spacing.xs,
-    fontSize: 20,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  wordMeta: {
-    marginTop: spacing.xs,
-    gap: 6,
-  },
-  wordMetaText: {
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  wordButton: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.7)',
-  },
-  wordButtonText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  readCard: {
-    marginTop: spacing.lg,
-  },
-  readRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  readIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  readTitle: {
-    fontSize: 14,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  readSubtitle: {
-    marginTop: 2,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  readButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footerNote: {
-    marginTop: spacing.xl,
-    textAlign: 'center',
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    content: {
+      padding: spacing.lg,
+      paddingBottom: 120,
+    },
+    header: {
+      marginTop: spacing.sm,
+      marginBottom: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+    },
+    brand: {
+      fontSize: 30,
+      fontFamily: fonts.display,
+      letterSpacing: -0.5,
+      color: colors.text,
+    },
+    /** Ambalajdaki logonun arkasındaki pastel yeşil ışıltı */
+    brandGlow: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.glow,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 2,
+      marginLeft: -spacing.xs,
+      marginBottom: 2,
+    },
+    greeting: {
+      marginTop: 2,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+      maxWidth: 280,
+    },
+    logoMark: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      backgroundColor: colors.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 2,
+    },
+    hero: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    heroLabel: {
+      color: colors.text,
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      letterSpacing: 1.1,
+      textTransform: 'uppercase',
+    },
+    questTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    questStreak: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.pill,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+    },
+    questStreakText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontFamily: fonts.bold,
+    },
+    questSteps: {
+      marginTop: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+    },
+    questStep: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 9,
+      paddingVertical: 9,
+      borderTopWidth: 1,
+      borderTopColor: colors.line,
+    },
+    questStepIcon: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    questStepIconDone: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    questStepLabel: {
+      flex: 1,
+      color: colors.text,
+      fontSize: 14,
+      fontFamily: fonts.semibold,
+    },
+    questStepLabelDone: {
+      color: colors.textMuted,
+    },
+    questStepDetail: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontFamily: fonts.semibold,
+    },
+    heroNumbers: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: spacing.sm,
+    },
+    heroStat: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: 6,
+    },
+    heroNumber: {
+      color: colors.text,
+      fontSize: 40,
+      fontFamily: fonts.display,
+    },
+    heroUnit: {
+      color: colors.textMuted,
+      fontSize: 14,
+      fontFamily: fonts.semibold,
+    },
+    heroDivider: {
+      width: 1,
+      height: 30,
+      backgroundColor: colors.border,
+      marginHorizontal: spacing.lg,
+    },
+    heroProgress: {
+      marginTop: spacing.md,
+    },
+    progressRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    progressText: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontFamily: fonts.semibold,
+    },
+    heroBar: {
+      backgroundColor: colors.primarySoft,
+    },
+    heroButton: {
+      marginTop: spacing.lg,
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      minHeight: 50,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    heroButtonText: {
+      color: colors.onPrimary,
+      fontSize: 15,
+      fontFamily: fonts.bold,
+    },
+    heroHint: {
+      marginTop: spacing.sm,
+      color: colors.textMuted,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 17,
+      textAlign: 'center',
+    },
+    heroHintDone: {
+      color: colors.primary,
+      fontFamily: fonts.bold,
+    },
+    heroNote: {
+      marginTop: spacing.sm,
+      color: colors.text,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 17,
+      backgroundColor: colors.accentSoft,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      overflow: 'hidden',
+    },
+    heroButtonTextDone: {
+      color: colors.primary,
+    },
+    heroButtonDone: {
+      backgroundColor: colors.primarySoft,
+    },
+    pathCard: {
+      marginTop: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      gap: 8,
+    },
+    pathCurrent: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    pathRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 2,
+    },
+    pathStop: {
+      alignItems: 'center',
+      gap: 4,
+    },
+    pathDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: colors.border,
+    },
+    pathDotActive: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: colors.primary,
+    },
+    pathLine: {
+      flex: 1,
+      height: 2,
+      backgroundColor: colors.border,
+      marginHorizontal: 4,
+      marginBottom: 16,
+    },
+    pathLineActive: {
+      backgroundColor: colors.primary,
+    },
+    pathLabel: {
+      fontSize: 10,
+      fontFamily: fonts.semibold,
+      color: colors.textMuted,
+    },
+    pathLabelActive: {
+      color: colors.primary,
+      fontFamily: fonts.bold,
+    },
+    pathBar: {
+      marginTop: 2,
+    },
+    statsRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+    },
+    statBox: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.sm,
+      alignItems: 'center',
+      gap: 4,
+    },
+    statValue: {
+      fontSize: 18,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    statLabel: {
+      fontSize: 10,
+      fontFamily: fonts.semibold,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    coverageCard: {
+      marginTop: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      gap: spacing.md,
+    },
+    coverageHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    coverageTitle: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+    },
+    coverageRow: {
+      gap: 5,
+    },
+    coverageLabels: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    coverageLabel: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    coverageValue: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+    },
+    coverageTrack: {
+      height: 8,
+      borderRadius: 4,
+      overflow: 'hidden',
+    },
+    coverageFill: {
+      height: 8,
+      borderRadius: 4,
+    },
+    coverageHint: {
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      lineHeight: 15,
+      color: colors.textMuted,
+    },
+    functionCard: {
+      marginTop: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      gap: 8,
+    },
+    functionCount: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    functionTrack: {
+      height: 8,
+      borderRadius: 4,
+      overflow: 'hidden',
+      backgroundColor: colors.accentSoft,
+    },
+    functionFill: {
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.accent,
+    },
+    cardsRow: {
+      marginTop: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+    },
+    cardsRowPressed: {
+      opacity: 0.75,
+    },
+    cardsIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.md,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cardsTitle: {
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    cardsMeta: {
+      marginTop: 2,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    wordCard: {
+      marginTop: spacing.lg,
+      backgroundColor: colors.accentSoft,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    wordHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    wordLabel: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      letterSpacing: 1.1,
+      textTransform: 'uppercase',
+      color: colors.line,
+    },
+    wordArabic: {
+      marginTop: spacing.sm,
+      color: colors.text,
+    },
+    wordTranslit: {
+      marginTop: 2,
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    wordMeaning: {
+      marginTop: spacing.xs,
+      fontSize: 20,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    wordMeta: {
+      marginTop: spacing.xs,
+      gap: 6,
+    },
+    wordMetaText: {
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    wordButton: {
+      marginTop: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: radius.md,
+      backgroundColor: colors.frost,
+    },
+    wordButtonText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    readCard: {
+      marginTop: spacing.lg,
+    },
+    readRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    readIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: radius.md,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    readTitle: {
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    readSubtitle: {
+      marginTop: 2,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    readButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    footerNote: {
+      marginTop: spacing.xl,
+      textAlign: 'center',
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+  }),
+);

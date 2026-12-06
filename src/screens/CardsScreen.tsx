@@ -5,7 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, ConfirmModal, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
 import {
   getCards,
@@ -28,6 +28,8 @@ type Tab = 'cards' | 'learned' | 'missed' | 'functions';
 type DeckRow = CardRow | LearnedRow | MissedRow;
 
 export function CardsScreen() {
+  const styles = useStyles();
+  const colors = useColors();
   const db = useSQLiteContext();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -396,257 +398,259 @@ function meaningOf(card: DeckRow, lang: 'tr' | 'en'): string {
   return (primary || secondary || '—').trim();
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 26,
-    fontFamily: fonts.display,
-    color: colors.primary,
-  },
-  subtitle: {
-    marginTop: 1,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  tabs: {
-    flexDirection: 'row',
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: 4,
-  },
-  tab: {
-    flex: 1,
-    // Eşaralıklı yazı geniş olduğu için simge üstte, etiket altta
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 6,
-    paddingHorizontal: 2,
-    borderRadius: radius.sm,
-  },
-  tabActive: {
-    backgroundColor: colors.surface,
-  },
-  tabText: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  tabTextActive: {
-    color: colors.primary,
-  },
-  searchBox: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    height: 44,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: Platform.OS === 'web' ? 16 : 14,
-    fontFamily: fonts.regular,
-    color: colors.text,
-    paddingVertical: 0,
-  },
-  listContent: {
-    padding: spacing.lg,
-    paddingBottom: 60,
-    gap: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  rowMain: {
-    flex: 1,
-  },
-  rowArabic: {
-    fontSize: 24,
-    lineHeight: 44,
-    textAlign: 'right',
-  },
-  rowTranslit: {
-    marginTop: 2,
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  rowMeaning: {
-    marginTop: 2,
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  rowMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  rowReviews: {
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(28,25,23,0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    maxHeight: '78%',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  sheetContent: {
-    paddingBottom: spacing.xxl,
-  },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sheetArabic: {
-    fontSize: 36,
-    lineHeight: 64,
-    color: colors.text,
-  },
-  sheetClose: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetTranslit: {
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  sheetMeaning: {
-    marginTop: spacing.sm,
-    fontSize: 22,
-    fontFamily: fonts.bold,
-    color: colors.text,
-    lineHeight: 30,
-  },
-  sheetMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  sheetInfo: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  sheetInfoText: {
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  learnButton: {
-    marginTop: spacing.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 13,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primarySoft,
-    backgroundColor: colors.primarySoft,
-  },
-  learnText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  unlearnButton: {
-    marginTop: spacing.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 13,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#E7D8B8',
-    backgroundColor: colors.accentSoft,
-  },
-  unlearnText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.line,
-  },
-  removeButton: {
-    marginTop: spacing.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 13,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#F0C9C4',
-    backgroundColor: '#FBEAE8',
-  },
-  removeText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.danger,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+    },
+    iconButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      fontSize: 26,
+      fontFamily: fonts.display,
+      color: colors.primary,
+    },
+    subtitle: {
+      marginTop: 1,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    tabs: {
+      flexDirection: 'row',
+      marginHorizontal: spacing.lg,
+      marginTop: spacing.sm,
+      gap: spacing.sm,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      padding: 4,
+    },
+    tab: {
+      flex: 1,
+      // Eşaralıklı yazı geniş olduğu için simge üstte, etiket altta
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 2,
+      paddingVertical: 6,
+      paddingHorizontal: 2,
+      borderRadius: radius.sm,
+    },
+    tabActive: {
+      backgroundColor: colors.surface,
+    },
+    tabText: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    tabTextActive: {
+      color: colors.primary,
+    },
+    searchBox: {
+      marginHorizontal: spacing.lg,
+      marginTop: spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: spacing.md,
+      height: 44,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: Platform.OS === 'web' ? 16 : 14,
+      fontFamily: fonts.regular,
+      color: colors.text,
+      paddingVertical: 0,
+    },
+    listContent: {
+      padding: spacing.lg,
+      paddingBottom: 60,
+      gap: spacing.sm,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+    },
+    pressed: {
+      opacity: 0.75,
+    },
+    rowMain: {
+      flex: 1,
+    },
+    rowArabic: {
+      fontSize: 24,
+      lineHeight: 44,
+      textAlign: 'right',
+    },
+    rowTranslit: {
+      marginTop: 2,
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    rowMeaning: {
+      marginTop: 2,
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    rowMeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    rowReviews: {
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      maxHeight: '78%',
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+    },
+    sheetContent: {
+      paddingBottom: spacing.xxl,
+    },
+    sheetHandle: {
+      alignSelf: 'center',
+      width: 42,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.border,
+      marginBottom: spacing.md,
+    },
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    sheetArabic: {
+      fontSize: 36,
+      lineHeight: 64,
+      color: colors.text,
+    },
+    sheetClose: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sheetTranslit: {
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    sheetMeaning: {
+      marginTop: spacing.sm,
+      fontSize: 22,
+      fontFamily: fonts.bold,
+      color: colors.text,
+      lineHeight: 30,
+    },
+    sheetMetaRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+    },
+    sheetInfo: {
+      marginTop: spacing.lg,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    sheetInfoText: {
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    learnButton: {
+      marginTop: spacing.xl,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 13,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primarySoft,
+      backgroundColor: colors.primarySoft,
+    },
+    learnText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    unlearnButton: {
+      marginTop: spacing.xl,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 13,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.warningBorder,
+      backgroundColor: colors.accentSoft,
+    },
+    unlearnText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.line,
+    },
+    removeButton: {
+      marginTop: spacing.xl,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 13,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.dangerSoft,
+    },
+    removeText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.danger,
+    },
+  }),
+);

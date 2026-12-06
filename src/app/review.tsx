@@ -5,13 +5,15 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { buildSession, getDailyQuest, type StudyItem } from '../db';
 import { useAppSettings } from '../context/settings';
 import { Loading } from '../components/ui';
 import { ReviewScreen } from '../screens/ReviewScreen';
 
 export default function ReviewRoute() {
+  const styles = useStyles();
+  const colors = useColors();
   const db = useSQLiteContext();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -96,49 +98,51 @@ export default function ReviewRoute() {
   );
 }
 
-const styles = StyleSheet.create({
-  emptyWrap: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontFamily: fonts.display,
-    color: colors.text,
-  },
-  emptyBody: {
-    marginTop: spacing.sm,
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    lineHeight: 20,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  backLink: {
-    marginTop: spacing.xl,
-    fontSize: 14,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    overflow: 'hidden',
-  },
-  secondaryLink: {
-    marginTop: spacing.sm,
-    backgroundColor: 'transparent',
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    emptyWrap: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    emptyIcon: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    emptyTitle: {
+      fontSize: 20,
+      fontFamily: fonts.display,
+      color: colors.text,
+    },
+    emptyBody: {
+      marginTop: spacing.sm,
+      fontSize: 14,
+      fontFamily: fonts.regular,
+      lineHeight: 20,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    backLink: {
+      marginTop: spacing.xl,
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+      paddingVertical: 10,
+      paddingHorizontal: spacing.xl,
+      borderRadius: radius.md,
+      backgroundColor: colors.primarySoft,
+      overflow: 'hidden',
+    },
+    secondaryLink: {
+      marginTop: spacing.sm,
+      backgroundColor: 'transparent',
+    },
+  }),
+);

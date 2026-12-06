@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { Button } from '../components/ui';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -31,6 +31,8 @@ type Props = {
 
 /** Uygulamanın bütün özelliklerini adım adım anlatan öğretici tanıtım. */
 export function IntroScreen({ onDone }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(0);
@@ -91,81 +93,83 @@ export function IntroScreen({ onDone }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: spacing.lg,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  counter: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-  },
-  skip: {
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-    color: colors.primary,
-  },
-  dots: {
-    flexDirection: 'row',
-    gap: 4,
-    marginTop: spacing.sm,
-  },
-  dot: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-  },
-  dotActive: {
-    backgroundColor: colors.primary,
-  },
-  dotDone: {
-    backgroundColor: colors.accent,
-  },
-  card: {
-    flex: 1,
-    marginTop: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  cardContent: {
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  iconGlow: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#D6ECCB',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 24,
-    fontFamily: fonts.display,
-    color: colors.text,
-  },
-  body: {
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    lineHeight: 22,
-    color: colors.text,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.lg,
-  },
-  action: {
-    flex: 1,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      paddingHorizontal: spacing.lg,
+    },
+    topRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    counter: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+    },
+    skip: {
+      fontSize: 13,
+      fontFamily: fonts.semibold,
+      color: colors.primary,
+    },
+    dots: {
+      flexDirection: 'row',
+      gap: 4,
+      marginTop: spacing.sm,
+    },
+    dot: {
+      flex: 1,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+    },
+    dotActive: {
+      backgroundColor: colors.primary,
+    },
+    dotDone: {
+      backgroundColor: colors.accent,
+    },
+    card: {
+      flex: 1,
+      marginTop: spacing.lg,
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.line,
+    },
+    cardContent: {
+      padding: spacing.xl,
+      gap: spacing.md,
+    },
+    iconGlow: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: colors.glow,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      fontSize: 24,
+      fontFamily: fonts.display,
+      color: colors.text,
+    },
+    body: {
+      fontSize: 14,
+      fontFamily: fonts.regular,
+      lineHeight: 22,
+      color: colors.text,
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      marginTop: spacing.lg,
+    },
+    action: {
+      flex: 1,
+    },
+  }),
+);

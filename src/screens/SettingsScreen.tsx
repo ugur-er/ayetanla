@@ -4,11 +4,12 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
-import { Card, ConfirmModal, SectionTitle } from '../components/ui';
+import { fonts, makeStyles, radius, spacing, useColors, useTheme, type ThemeMode } from '../theme';
+import { ArabicText, Card, ConfirmModal, SectionTitle } from '../components/ui';
 import {
   DAILY_NEW_MAX,
   DAILY_NEW_MIN,
+  type ArabicScript,
   getContentCounts,
   getContentVersion,
   getStats,
@@ -19,12 +20,29 @@ import {
 import { STAGES, stageLabelKey } from '../stages';
 import { ANDROID_APK_URL, apkDownloadMode } from '../app-download';
 
+const SCRIPT_OPTIONS: ArabicScript[] = ['abay', 'uthmani'];
+
+/** Seçili yazının örneği (Fâtiha 2), veritabanındaki metnin aynısı. */
+const SCRIPT_SAMPLE: Record<ArabicScript, string> = {
+  abay: 'اَلْحَمْدُ لِلّٰهِ رَبِّ الْعَالَم۪ينَۙ',
+  uthmani: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ',
+};
+
+const THEME_OPTIONS: { mode: ThemeMode; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { mode: 'system', icon: 'phone-portrait-outline' },
+  { mode: 'light', icon: 'sunny-outline' },
+  { mode: 'dark', icon: 'moon-outline' },
+];
+
 type Props = {
   settings: Settings;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
 };
 
 export function SettingsScreen({ settings, updateSettings }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const db = useSQLiteContext();
   const router = useRouter();
   const { t, lang } = useI18n();
@@ -94,6 +112,51 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
         </View>
       </Card>
 
+      <SectionTitle>{t('settings_theme')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.segment}>
+          {THEME_OPTIONS.map(({ mode, icon }) => {
+            const active = themeMode === mode;
+            return (
+              <Pressable
+                key={mode}
+                onPress={() => setThemeMode(mode)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.segmentItem, styles.themeItem, active && styles.segmentItemActive]}
+              >
+                <Ionicons name={icon} size={15} color={active ? colors.onPrimary : colors.textMuted} />
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{t(`theme_${mode}`)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.rowNote}>{t('settings_theme_note')}</Text>
+      </Card>
+
+      <SectionTitle>{t('settings_script')}</SectionTitle>
+      <Card style={styles.card}>
+        <View style={styles.segment}>
+          {SCRIPT_OPTIONS.map((script) => {
+            const active = settings.arabicScript === script;
+            return (
+              <Pressable
+                key={script}
+                onPress={() => void updateSettings({ arabicScript: script })}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.segmentItem, active && styles.segmentItemActive]}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{t(`script_${script}`)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <ArabicText style={styles.scriptSample}>{SCRIPT_SAMPLE[settings.arabicScript]}</ArabicText>
+        <Text style={styles.rowNote}>{t('settings_script_note')}</Text>
+        <Text style={styles.scriptCredit}>{t('settings_script_credit')}</Text>
+      </Card>
+
       {apkMode !== 'hidden' ? (
         <>
           <SectionTitle>{t('settings_android_title')}</SectionTitle>
@@ -111,7 +174,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
                   accessibilityRole="link"
                   style={({ pressed }) => [styles.apkButton, { opacity: pressed ? 0.85 : 1 }]}
                 >
-                  <Ionicons name="download-outline" size={16} color={colors.white} />
+                  <Ionicons name="download-outline" size={16} color={colors.onPrimary} />
                   <Text style={styles.apkButtonText}>{t('settings_android_button')}</Text>
                 </Pressable>
                 <Text style={styles.rowNote}>{t('settings_android_install_note')}</Text>
@@ -195,7 +258,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
             value={settings.showGlosses}
             onValueChange={(value) => updateSettings({ showGlosses: value })}
             trackColor={{ false: colors.border, true: colors.primarySoft }}
-            thumbColor={settings.showGlosses ? colors.primary : '#F4F4F5'}
+            thumbColor={settings.showGlosses ? colors.primary : colors.switchThumb}
           />
         </View>
       </Card>
@@ -211,7 +274,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
             value={settings.showStreak}
             onValueChange={(value) => updateSettings({ showStreak: value })}
             trackColor={{ false: colors.border, true: colors.primarySoft }}
-            thumbColor={settings.showStreak ? colors.primary : '#F4F4F5'}
+            thumbColor={settings.showStreak ? colors.primary : colors.switchThumb}
           />
         </View>
       </Card>
@@ -275,6 +338,7 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
 }
 
 function SmallStat({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.smallStat}>
       <Text style={styles.smallStatValue}>{value}</Text>
@@ -283,226 +347,246 @@ function SmallStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  content: {
-    padding: spacing.lg,
-    paddingBottom: 120,
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: fonts.display,
-    color: colors.primary,
-    marginTop: spacing.sm,
-  },
-  card: {
-    padding: spacing.lg,
-  },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: 4,
-    gap: 4,
-  },
-  segmentItem: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: radius.sm,
-  },
-  segmentItemActive: {
-    backgroundColor: colors.primary,
-  },
-  segmentText: {
-    fontSize: 14,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-  },
-  segmentTextActive: {
-    color: colors.white,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  rowTitle: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  rowNote: {
-    marginTop: 4,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 18,
-    color: colors.textMuted,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  stepButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  stepButtonDisabled: {
-    opacity: 0.35,
-  },
-  stepValue: {
-    minWidth: 24,
-    textAlign: 'center',
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  chip: {
-    paddingVertical: 8,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipText: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-  },
-  chipTextActive: {
-    color: colors.white,
-  },
-  statGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  smallStat: {
-    width: '47%',
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-  },
-  smallStatValue: {
-    fontSize: 20,
-    fontFamily: fonts.display,
-    color: colors.text,
-  },
-  smallStatLabel: {
-    marginTop: 2,
-    fontSize: 10,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  introButton: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-  },
-  introButtonText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  apkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  apkIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  apkBody: {
-    flex: 1,
-    marginTop: 0,
-  },
-  apkButton: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
-  apkButtonText: {
-    fontSize: 14,
-    fontFamily: fonts.bold,
-    color: colors.white,
-  },
-  resetButton: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#F0C9C4',
-    backgroundColor: '#FBEAE8',
-  },
-  resetText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.danger,
-  },
-  body: {
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    lineHeight: 20,
-    color: colors.textMuted,
-  },
-  version: {
-    marginTop: spacing.sm,
-    fontSize: 11,
-    color: colors.accent,
-    fontFamily: fonts.bold,
-  },
-  footer: {
-    marginTop: spacing.xl,
-    textAlign: 'center',
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    content: {
+      padding: spacing.lg,
+      paddingBottom: 120,
+    },
+    title: {
+      fontSize: 28,
+      fontFamily: fonts.display,
+      color: colors.primary,
+      marginTop: spacing.sm,
+    },
+    card: {
+      padding: spacing.lg,
+    },
+    segment: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      padding: 4,
+      gap: 4,
+    },
+    segmentItem: {
+      flex: 1,
+      paddingVertical: 10,
+      alignItems: 'center',
+      borderRadius: radius.sm,
+    },
+    scriptSample: {
+      marginTop: spacing.md,
+      fontSize: 26,
+      lineHeight: 52,
+      textAlign: 'center',
+    },
+    scriptCredit: {
+      marginTop: 6,
+      fontSize: 10,
+      fontFamily: fonts.regular,
+      lineHeight: 15,
+      color: colors.textMuted,
+    },
+    themeItem: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    segmentItemActive: {
+      backgroundColor: colors.primary,
+    },
+    segmentText: {
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+    },
+    segmentTextActive: {
+      color: colors.onPrimary,
+    },
+    rowBetween: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    rowTitle: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    rowNote: {
+      marginTop: 4,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    stepper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.pill,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 4,
+    },
+    stepButton: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    stepButtonDisabled: {
+      opacity: 0.35,
+    },
+    stepValue: {
+      minWidth: 24,
+      textAlign: 'center',
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    chips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    chip: {
+      paddingVertical: 8,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    chipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    chipText: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+    },
+    chipTextActive: {
+      color: colors.onPrimary,
+    },
+    statGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    smallStat: {
+      width: '47%',
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      paddingVertical: spacing.md,
+      alignItems: 'center',
+    },
+    smallStatValue: {
+      fontSize: 20,
+      fontFamily: fonts.display,
+      color: colors.text,
+    },
+    smallStatLabel: {
+      marginTop: 2,
+      fontSize: 10,
+      fontFamily: fonts.semibold,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    introButton: {
+      marginTop: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: radius.md,
+      backgroundColor: colors.primarySoft,
+    },
+    introButtonText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    apkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    apkIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    apkBody: {
+      flex: 1,
+      marginTop: 0,
+    },
+    apkButton: {
+      marginTop: spacing.md,
+      marginBottom: spacing.xs,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    apkButtonText: {
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.onPrimary,
+    },
+    resetButton: {
+      marginTop: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.dangerSoft,
+    },
+    resetText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.danger,
+    },
+    body: {
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      lineHeight: 20,
+      color: colors.textMuted,
+    },
+    version: {
+      marginTop: spacing.sm,
+      fontSize: 11,
+      color: colors.accent,
+      fontFamily: fonts.bold,
+    },
+    footer: {
+      marginTop: spacing.xl,
+      textAlign: 'center',
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+  }),
+);

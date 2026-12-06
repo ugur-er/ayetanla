@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { Button } from '../components/ui';
 import type { Lang } from '../i18n';
 import type { Settings } from '../db';
@@ -23,6 +23,8 @@ const DAILY_OPTIONS: { value: number; key: string }[] = [
 const STAGE_OPTIONS = STAGES.filter((stage) => stage < 3833);
 
 export function OnboardingScreen({ settings, updateSettings }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
@@ -148,6 +150,8 @@ function OptionCard({
   selected: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -167,106 +171,108 @@ function OptionCard({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: spacing.lg,
-  },
-  dots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-    marginBottom: spacing.lg,
-  },
-  dot: {
-    width: 22,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-  },
-  dotActive: {
-    backgroundColor: colors.primary,
-  },
-  content: {
-    flexGrow: 1,
-    paddingBottom: spacing.xl,
-  },
-  icon: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  title: {
-    fontSize: 26,
-    fontFamily: fonts.display,
-    color: colors.text,
-    letterSpacing: -0.4,
-  },
-  body: {
-    marginTop: spacing.sm,
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  sectionLabel: {
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  optionColumn: {
-    marginTop: spacing.xl,
-    gap: spacing.sm,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 15,
-    paddingHorizontal: spacing.md,
-  },
-  optionSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  optionText: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-    color: colors.text,
-  },
-  optionTextSelected: {
-    color: colors.primary,
-    fontFamily: fonts.bold,
-  },
-  note: {
-    marginTop: spacing.md,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 17,
-    color: colors.textMuted,
-  },
-  footer: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingTop: spacing.md,
-  },
-  backButton: {
-    flex: 1,
-  },
-  nextButton: {
-    flex: 2,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      paddingHorizontal: spacing.lg,
+    },
+    dots: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 6,
+      marginBottom: spacing.lg,
+    },
+    dot: {
+      width: 22,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+    },
+    dotActive: {
+      backgroundColor: colors.primary,
+    },
+    content: {
+      flexGrow: 1,
+      paddingBottom: spacing.xl,
+    },
+    icon: {
+      width: 56,
+      height: 56,
+      borderRadius: radius.lg,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    title: {
+      fontSize: 26,
+      fontFamily: fonts.display,
+      color: colors.text,
+      letterSpacing: -0.4,
+    },
+    body: {
+      marginTop: spacing.sm,
+      fontSize: 14,
+      fontFamily: fonts.regular,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    sectionLabel: {
+      marginTop: spacing.xl,
+      marginBottom: spacing.sm,
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      letterSpacing: 1.1,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+    },
+    optionColumn: {
+      marginTop: spacing.xl,
+      gap: spacing.sm,
+    },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: 15,
+      paddingHorizontal: spacing.md,
+    },
+    optionSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+    },
+    optionText: {
+      fontSize: 15,
+      fontFamily: fonts.semibold,
+      color: colors.text,
+    },
+    optionTextSelected: {
+      color: colors.primary,
+      fontFamily: fonts.bold,
+    },
+    note: {
+      marginTop: spacing.md,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 17,
+      color: colors.textMuted,
+    },
+    footer: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      paddingTop: spacing.md,
+    },
+    backButton: {
+      flex: 1,
+    },
+    nextButton: {
+      flex: 2,
+    },
+  }),
+);

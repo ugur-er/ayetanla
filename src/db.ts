@@ -29,7 +29,15 @@ export interface Settings {
   showStreak: boolean;
   /** Uygulama tanıtımı (öğretici) görüldü mü? */
   introSeen: boolean;
+  /** Kur'an yazısı: Arap mushafı imlâsı ya da Türk mushafı (Abay hattı). */
+  arabicScript: ArabicScript;
 }
+
+/**
+ * - uthmani: Arap mushaflarındaki Osmanî imlâ (Tanzil), cihazın yazı tipi
+ * - abay: Diyanet'in Türk mushafı imlâsı, Abay hattı (Muhammet Abay)
+ */
+export type ArabicScript = 'uthmani' | 'abay';
 
 export const DEFAULT_SETTINGS: Settings = {
   lang: 'tr',
@@ -42,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: true,
   showStreak: true,
   introSeen: true,
+  arabicScript: 'uthmani',
 };
 
 export interface LemmaRow {
@@ -160,6 +169,8 @@ export interface WordRow {
   ayah: number;
   position: number;
   surface: string;
+  /** Diyanet âyet metnindeki kelime sırası; iki satır aynı parçayı paylaşabilir. */
+  dy_start: number | null;
   gloss_tr: string | null;
   gloss_en: string | null;
   translit: string | null;
@@ -400,7 +411,57 @@ export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
     showStreak: parseBool(map.get('showStreak'), DEFAULT_SETTINGS.showStreak),
     // Yeni ve mevcut kullanıcılar tanıtımı bir kez görür.
     introSeen: parseBool(map.get('introSeen'), false),
+    arabicScript: map.get('arabicScript') === 'abay' ? 'abay' : 'uthmani',
   };
+}
+
+// ---------------------------------------------------------------- Kur'an yazısı
+
+let activeScript: ArabicScript = 'uthmani';
+
+/** Etkin Kur'an yazısı (boşluk doldurma konumları buna göre seçilir). */
+export function getArabicScript(): ArabicScript {
+  return activeScript;
+}
+
+/** Diyanet karşılığı olan içerik sütunları: tablo → (sütun → Diyanet sütunu). */
+const DIYANET_COLUMNS: Record<string, Record<string, string>> = {
+  lemmas: { arabic: 'arabic_dy' },
+  words: { surface: 'surface_dy' },
+  verses: { text_uthmani: 'text_diyanet' },
+};
+
+/**
+ * Kur'an yazısını değiştirir. Abay seçiliyse içerik tablolarıyla aynı adlı
+ * geçici görünümler (TEMP VIEW) oluşturulur; SQLite önce geçici şemaya baktığı
+ * için bütün sorgular Arapça sütunları Diyanet imlâsıyla okur, sorguların
+ * değişmesi gerekmez. İçerik tablolarına hiç yazılmadığından bu güvenlidir.
+ */
+export async function applyArabicScript(db: SQLiteDatabase, script: ArabicScript): Promise<void> {
+  const statements: string[] = [];
+  for (const table of Object.keys(DIYANET_COLUMNS)) {
+    statements.push(`DROP VIEW IF EXISTS temp.${table};`);
+  }
+  if (script === 'abay') {
+    for (const [table, mapping] of Object.entries(DIYANET_COLUMNS)) {
+      const columns = await db.getAllAsync<{ name: string }>(`PRAGMA main.table_info(${table})`);
+      const names = new Set(columns.map((c) => c.name));
+      // İçerik eski sürümse (Diyanet sütunları yoksa) Arap imlâsında kal.
+      if (!Object.values(mapping).every((column) => names.has(column))) {
+        activeScript = 'uthmani';
+        await db.execAsync(statements.join('\n'));
+        return;
+      }
+      const select = columns
+        .map(({ name }) =>
+          mapping[name] ? `COALESCE(${mapping[name]}, ${name}) AS ${name}` : name,
+        )
+        .join(', ');
+      statements.push(`CREATE TEMP VIEW ${table} AS SELECT ${select} FROM main.${table};`);
+    }
+  }
+  await db.execAsync(statements.join('\n'));
+  activeScript = script;
 }
 
 export async function saveSetting(db: SQLiteDatabase, key: string, value: string | number | boolean): Promise<void> {
@@ -1236,7 +1297,7 @@ export async function getVerses(db: SQLiteDatabase, surah: number): Promise<Vers
 
 export async function getWordsOfVerse(db: SQLiteDatabase, verseKey: string): Promise<WordRow[]> {
   return db.getAllAsync<WordRow>(
-    `SELECT w.id, w.verse_key, w.surah, w.ayah, w.position, w.surface, w.gloss_tr, w.gloss_en,
+    `SELECT w.id, w.verse_key, w.surah, w.ayah, w.position, w.surface, w.dy_start, w.gloss_tr, w.gloss_en,
             w.translit, w.lemma_id, l.meaning_tr, l.meaning_en, l.root,
             l.occurrences, l.translit AS lemma_translit, l.is_function
        FROM words w
@@ -1250,7 +1311,7 @@ export async function getWordsOfVerse(db: SQLiteDatabase, verseKey: string): Pro
 /** Bir sûrenin tüm kelimelerini tek sorguda getirir (okuma modu). */
 export async function getWordsOfSurah(db: SQLiteDatabase, surah: number): Promise<WordRow[]> {
   return db.getAllAsync<WordRow>(
-    `SELECT w.id, w.verse_key, w.surah, w.ayah, w.position, w.surface, w.gloss_tr, w.gloss_en,
+    `SELECT w.id, w.verse_key, w.surah, w.ayah, w.position, w.surface, w.dy_start, w.gloss_tr, w.gloss_en,
             w.translit, w.lemma_id, l.meaning_tr, l.meaning_en, l.root,
             l.occurrences, l.translit AS lemma_translit, l.is_function
        FROM words w
@@ -1382,6 +1443,8 @@ interface ContextRow extends LemmaRow {
   position: number;
   surface: string;
   word_count: number;
+  /** Diyanet âyet metnindeki kelime sırası (Abay yazısında boşluk için). */
+  dy_start?: number | null;
   text_uthmani: string;
   meal_tr: string | null;
   meal_en: string | null;
@@ -1405,7 +1468,7 @@ export async function buildContextQuestions(
   const maxRank = Math.max(stage, 100);
   const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
   const select = `SELECT l.*, w.verse_key AS verse_key, w.surah AS w_surah, w.ayah AS w_ayah,
-                         w.position AS position, w.surface AS surface,
+                         w.position AS position, w.surface AS surface, w.dy_start AS dy_start,
                          (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
                          v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en,
                          w.gloss_tr AS gloss_tr, w.gloss_en AS gloss_en`;
@@ -1441,7 +1504,8 @@ export async function buildContextQuestions(
     if (used.has(row.id) || usedVerses.has(row.verse_key)) continue;
     const meaning = meaningOf(row, lang);
     if (!meaning) continue;
-    if (!clozeSplit(row.text_uthmani, row.position, row.word_count)) continue;
+    const blankAt = clozePosition(row);
+    if (blankAt == null || !clozeSplit(row.text_uthmani, blankAt, clozeWordCount(row))) continue;
 
     const distractors: string[] = [];
     const addDistractor = (surface: string) => {
@@ -1498,7 +1562,7 @@ export async function buildContextQuestions(
       mealEn: row.meal_en,
       meal,
       mealHighlight,
-      position: row.position,
+      position: blankAt,
       answer: row.surface,
       options: pick([row.surface, ...distractors], 4),
     });
@@ -1512,6 +1576,23 @@ export async function buildContextQuestions(
  * Durak işaretleri (tek karakterli semboller) kelime sayılmaz; böylece
  * `words.position` ile âyet metnindeki sıra eşleşir.
  */
+/**
+ * Boşluk doldurmada kelimenin âyet metnindeki sırası. Diyanet imlâsında
+ * kelime bölünmesi biraz farklıdır (ör. "يَا" ayrı yazılır); sıra o metne göre
+ * önceden hesaplanmıştır. İki Diyanet kelimesine yayılan nadir parçalar
+ * (يَٓا اَيُّهَا) boşluk sorusu olmaz.
+ */
+function clozePosition(row: { position: number; dy_start?: number | null; surface?: string | null }): number | null {
+  if (activeScript !== 'abay') return row.position;
+  if (!row.dy_start || (row.surface ?? '').includes(' ')) return null;
+  return row.dy_start;
+}
+
+/** Âyetteki kelime sayısı denetimi yalnızca Arap imlâsının kelime tablosuyla yapılır. */
+function clozeWordCount(row: { word_count: number }): number | undefined {
+  return activeScript === 'abay' ? undefined : row.word_count;
+}
+
 export function clozeSplit(
   text: string,
   position: number,
@@ -1544,6 +1625,8 @@ interface ReverseRow extends LemmaRow {
   position: number;
   surface: string;
   word_count: number;
+  /** Diyanet âyet metnindeki kelime sırası (Abay yazısında boşluk için). */
+  dy_start?: number | null;
   text_uthmani: string;
   meal_tr: string | null;
   meal_en: string | null;
@@ -1713,7 +1796,7 @@ export async function buildReverseContextQuestions(
   const maxRank = Math.max(stage, 100);
   const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
   const select = `SELECT l.*, w.verse_key AS verse_key, w.surah AS w_surah, w.ayah AS w_ayah,
-                         w.position AS position, w.surface AS surface,
+                         w.position AS position, w.surface AS surface, w.dy_start AS dy_start,
                          (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
                          v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en`;
   const from = `FROM lemmas l
@@ -1747,7 +1830,8 @@ export async function buildReverseContextQuestions(
   for (const row of rows) {
     if (questions.length >= count) break;
     if (used.has(row.id) || usedVerses.has(row.verse_key)) continue;
-    if (!clozeSplit(row.text_uthmani, row.position, row.word_count)) continue;
+    const blankAt = clozePosition(row);
+    if (blankAt == null || !clozeSplit(row.text_uthmani, blankAt, clozeWordCount(row))) continue;
 
     const meal = lang === 'tr' ? row.meal_tr : row.meal_en;
     if (!meal) continue;
@@ -1798,7 +1882,7 @@ export async function buildReverseContextQuestions(
       surah: row.w_surah,
       ayah: row.w_ayah,
       text: row.text_uthmani,
-      position: row.position,
+      position: blankAt,
       surface: row.surface,
       meal,
       mealBefore: meal.slice(0, blank.start),
@@ -2217,6 +2301,8 @@ interface FunctionCandidate extends LemmaRow {
   meal_en: string | null;
   surface: string | null;
   word_count: number;
+  /** Diyanet âyet metnindeki kelime sırası (Abay yazısında boşluk için). */
+  dy_start?: number | null;
   mastered: number;
 }
 
@@ -2286,7 +2372,7 @@ export async function buildFunctionQuestions(
               s.meaning AS sense_meaning, s.verse_key AS verse_key, s.position AS position,
               v.surah AS w_surah, v.ayah AS w_ayah, v.text_uthmani AS text_uthmani,
               v.meal_tr AS meal_tr, v.meal_en AS meal_en,
-              w.surface AS surface,
+              w.surface AS surface, w.dy_start AS dy_start,
               (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
               COALESCE(uf.mastered, 0) AS mastered
          FROM function_senses s
@@ -2330,7 +2416,8 @@ export async function buildFunctionQuestions(
     if (usedVerses.has(row.verse_key)) continue;
     if (!row.surface) continue;
 
-    const split = clozeSplit(row.text_uthmani, row.position, row.word_count);
+    const blankAt = clozePosition(row);
+    const split = blankAt == null ? null : clozeSplit(row.text_uthmani, blankAt, clozeWordCount(row));
     if (!split) continue;
 
     const answer = row.sense_meaning.trim();
@@ -2401,7 +2488,7 @@ export async function buildFunctionQuestions(
       ayah: row.w_ayah,
       text: row.text_uthmani,
       meal,
-      position: row.position,
+      position: blankAt ?? row.position,
       surface: split.word,
       answer: correct.label,
       options: pick([correct.label, ...distractors.map((group) => group.label)], distractors.length + 1),

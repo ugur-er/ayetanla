@@ -4,8 +4,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors, type Palette } from '../theme';
 import { ArabicText, Pill, ProgressBar, isolateRtl } from '../components/ui';
+import { useArabicFont } from '../arabic-script';
 import {
   applyGrade,
   drawNewItems,
@@ -26,12 +27,12 @@ type Props = {
   onClose: () => void;
 };
 
-const RATING_COLORS: Record<number, { bg: string; fg: string }> = {
-  [Rating.Again]: { bg: '#F8E3E1', fg: '#8F2D24' },
-  [Rating.Hard]: { bg: '#F7EBD8', fg: '#8A5A18' },
-  [Rating.Good]: { bg: colors.primary, fg: colors.white },
-  [Rating.Easy]: { bg: '#E1ECF7', fg: '#1F4E79' },
-};
+const ratingColors = (colors: Palette): Record<number, { bg: string; fg: string }> => ({
+  [Rating.Again]: { bg: colors.dangerSoft, fg: colors.dangerStrong },
+  [Rating.Hard]: { bg: colors.warningSoft, fg: colors.warning },
+  [Rating.Good]: { bg: colors.primary, fg: colors.onPrimary },
+  [Rating.Easy]: { bg: colors.infoSoft, fg: colors.info },
+});
 
 function splitVerse(text: string, surface: string): [string, string, string] | null {
   const word = surface.trim();
@@ -54,6 +55,9 @@ function countsForQuest(item: StudyItem): boolean {
 }
 
 export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Props) {
+  const styles = useStyles();
+  const arabicFont = useArabicFont();
+  const colors = useColors();
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -181,7 +185,7 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
       <View style={[styles.screen, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.lg }]}>
         <View style={styles.doneWrap}>
           <View style={styles.doneIcon}>
-            <Ionicons name="checkmark" size={34} color={colors.white} />
+            <Ionicons name="checkmark" size={34} color={colors.onPrimary} />
           </View>
           <Text style={styles.doneTitle}>{t('session_done')}</Text>
           <Text style={styles.doneBody}>{t('graded', { n: reviewedCount })}</Text>
@@ -266,7 +270,7 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
                   <Ionicons
                     name={item.lemma.familiar_kind === 'yanlis' ? 'alert-circle-outline' : 'link-outline'}
                     size={14}
-                    color={item.lemma.familiar_kind === 'yanlis' ? '#8F2D24' : colors.primary}
+                    color={item.lemma.familiar_kind === 'yanlis' ? colors.dangerStrong : colors.primary}
                   />
                   <Text style={[styles.hintText, item.lemma.familiar_kind === 'yanlis' && styles.hintTextWarn]}>
                     {t(`hint_${item.lemma.familiar_kind}`, { w: item.lemma.familiar_tr })}
@@ -281,7 +285,7 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
               {example ? (
                 <View style={styles.example}>
                   <Text style={styles.exampleLabel}>{t('example_verse')}</Text>
-                  <Text style={styles.exampleArabic}>
+                  <Text style={[styles.exampleArabic, arabicFont]}>
                     {verseParts ? (
                       <>
                         {verseParts[0]}
@@ -317,7 +321,7 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
             style={({ pressed }) => [styles.continueButton, { opacity: pressed ? 0.8 : 1 }]}
           >
             <Text style={styles.continueButtonText}>{t('review_continue')}</Text>
-            <Ionicons name="arrow-forward" size={16} color={colors.white} />
+            <Ionicons name="arrow-forward" size={16} color={colors.onPrimary} />
           </Pressable>
         </View>
       ) : revealed ? (
@@ -332,7 +336,7 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
           </Pressable>
           <View style={styles.ratingRow}>
           {([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[]).map((rating) => {
-            const palette = RATING_COLORS[rating];
+            const palette = ratingColors(colors)[rating];
             const label =
               rating === Rating.Again ? t('again') : rating === Rating.Hard ? t('hard') : rating === Rating.Good ? t('good') : t('easy');
             return (
@@ -361,333 +365,335 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-  },
-  closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navButton: {
-    width: 32,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navButtonDisabled: {
-    opacity: 0.3,
-  },
-  hint: {
-    marginTop: spacing.sm,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-  },
-  hintWarn: {
-    backgroundColor: '#F8E3E1',
-  },
-  hintText: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  hintTextWarn: {
-    color: '#8F2D24',
-  },
-  milestone: {
-    marginTop: spacing.sm,
-    marginHorizontal: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-  },
-  milestoneText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  progressWrap: {
-    flex: 1,
-  },
-  progressLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  progressTitle: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  progressCount: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  scroll: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.xl,
-    minHeight: 340,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  cardArabic: {
-    fontSize: 44,
-    lineHeight: 78,
-    marginTop: spacing.lg,
-    textAlign: 'center',
-  },
-  cardTranslit: {
-    textAlign: 'center',
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  revealHint: {
-    marginTop: spacing.xxl,
-    alignItems: 'center',
-    gap: 6,
-  },
-  revealHintText: {
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  answer: {
-    marginTop: spacing.lg,
-  },
-  meaning: {
-    fontSize: 24,
-    fontFamily: fonts.bold,
-    color: colors.text,
-    textAlign: 'center',
-    lineHeight: 32,
-  },
-  meta: {
-    marginTop: spacing.sm,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  example: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  exampleLabel: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-    marginBottom: 6,
-  },
-  exampleArabic: {
-    fontSize: 24,
-    lineHeight: 46,
-    color: colors.text,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  exampleHighlight: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  exampleMeal: {
-    marginTop: spacing.sm,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    lineHeight: 20,
-    color: colors.textMuted,
-  },
-  exampleRef: {
-    marginTop: 6,
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    color: colors.accent,
-  },
-  footnote: {
-    marginTop: spacing.lg,
-    textAlign: 'center',
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-  },
-  ratingButton: {
-    flex: 1,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    minHeight: 62,
-    justifyContent: 'center',
-  },
-  ratingLabel: {
-    fontSize: 14,
-    fontFamily: fonts.bold,
-  },
-  ratingInterval: {
-    marginTop: 2,
-    fontSize: 10,
-    fontFamily: fonts.semibold,
-    opacity: 0.8,
-  },
-  bottomHint: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    alignItems: 'center',
-  },
-  bottomHintText: {
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  gradedFooter: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
-  },
-  gradedNote: {
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 18,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  continueButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: 13,
-  },
-  continueButtonText: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.white,
-  },
-  browseButton: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.lg,
-  },
-  browseButtonText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-  },
-  learnButton: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.primarySoft,
-    backgroundColor: colors.primarySoft,
-  },
-  learnButtonText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  doneLearned: {
-    marginTop: 6,
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-    color: colors.primary,
-    textAlign: 'center',
-  },
-  doneWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  doneIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-  },
-  doneTitle: {
-    fontSize: 24,
-    fontFamily: fonts.display,
-    color: colors.text,
-    textAlign: 'center',
-  },
-  doneBody: {
-    marginTop: spacing.sm,
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  doneButton: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: 14,
-    paddingHorizontal: spacing.xxl,
-  },
-  doneButtonText: {
-    color: colors.white,
-    fontSize: 15,
-    fontFamily: fonts.bold,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+      gap: spacing.md,
+    },
+    closeButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    navButton: {
+      width: 32,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    navButtonDisabled: {
+      opacity: 0.3,
+    },
+    hint: {
+      marginTop: spacing.sm,
+      alignSelf: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: colors.primarySoft,
+    },
+    hintWarn: {
+      backgroundColor: colors.dangerSoft,
+    },
+    hintText: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    hintTextWarn: {
+      color: colors.dangerStrong,
+    },
+    milestone: {
+      marginTop: spacing.sm,
+      marginHorizontal: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 8,
+      borderRadius: radius.md,
+      backgroundColor: colors.primarySoft,
+    },
+    milestoneText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    progressWrap: {
+      flex: 1,
+    },
+    progressLabels: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    progressTitle: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+    },
+    progressCount: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    scroll: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xl,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.xl,
+      minHeight: 340,
+    },
+    cardTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    cardArabic: {
+      fontSize: 44,
+      lineHeight: 78,
+      marginTop: spacing.lg,
+      textAlign: 'center',
+    },
+    cardTranslit: {
+      textAlign: 'center',
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    revealHint: {
+      marginTop: spacing.xxl,
+      alignItems: 'center',
+      gap: 6,
+    },
+    revealHintText: {
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    answer: {
+      marginTop: spacing.lg,
+    },
+    meaning: {
+      fontSize: 24,
+      fontFamily: fonts.bold,
+      color: colors.text,
+      textAlign: 'center',
+      lineHeight: 32,
+    },
+    meta: {
+      marginTop: spacing.sm,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    example: {
+      marginTop: spacing.lg,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      padding: spacing.md,
+    },
+    exampleLabel: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+      marginBottom: 6,
+    },
+    exampleArabic: {
+      fontSize: 24,
+      lineHeight: 46,
+      color: colors.text,
+      textAlign: 'right',
+      writingDirection: 'rtl',
+    },
+    exampleHighlight: {
+      color: colors.primary,
+      fontWeight: '700',
+    },
+    exampleMeal: {
+      marginTop: spacing.sm,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      lineHeight: 20,
+      color: colors.textMuted,
+    },
+    exampleRef: {
+      marginTop: 6,
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      color: colors.accent,
+    },
+    footnote: {
+      marginTop: spacing.lg,
+      textAlign: 'center',
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    ratingRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.sm,
+    },
+    ratingButton: {
+      flex: 1,
+      borderRadius: radius.md,
+      paddingVertical: spacing.md,
+      alignItems: 'center',
+      minHeight: 62,
+      justifyContent: 'center',
+    },
+    ratingLabel: {
+      fontSize: 14,
+      fontFamily: fonts.bold,
+    },
+    ratingInterval: {
+      marginTop: 2,
+      fontSize: 10,
+      fontFamily: fonts.semibold,
+      opacity: 0.8,
+    },
+    bottomHint: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.md,
+      alignItems: 'center',
+    },
+    bottomHintText: {
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    gradedFooter: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.sm,
+      gap: spacing.sm,
+    },
+    gradedNote: {
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 18,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    continueButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      paddingVertical: 13,
+    },
+    continueButtonText: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.onPrimary,
+    },
+    browseButton: {
+      marginTop: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: spacing.lg,
+    },
+    browseButtonText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+    },
+    learnButton: {
+      marginHorizontal: spacing.lg,
+      marginTop: spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 11,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.primarySoft,
+      backgroundColor: colors.primarySoft,
+    },
+    learnButtonText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    doneLearned: {
+      marginTop: 6,
+      fontSize: 13,
+      fontFamily: fonts.semibold,
+      color: colors.primary,
+      textAlign: 'center',
+    },
+    doneWrap: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    doneIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.lg,
+    },
+    doneTitle: {
+      fontSize: 24,
+      fontFamily: fonts.display,
+      color: colors.text,
+      textAlign: 'center',
+    },
+    doneBody: {
+      marginTop: spacing.sm,
+      fontSize: 14,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    doneButton: {
+      marginTop: spacing.xl,
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      paddingVertical: 14,
+      paddingHorizontal: spacing.xxl,
+    },
+    doneButtonText: {
+      color: colors.onPrimary,
+      fontSize: 15,
+      fontFamily: fonts.bold,
+    },
+  }),
+);

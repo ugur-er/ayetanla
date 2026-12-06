@@ -1,11 +1,11 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SQLiteProvider, deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
+import { SQLiteProvider, deleteDatabaseAsync, openDatabaseAsync, useSQLiteContext } from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Stack } from 'expo-router';
-import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
+import { loadAsync as loadFontAsync, useFonts } from 'expo-font';
 // Yalnızca kullanılan kalınlıklar; paketin ana girişi tüm kalınlıkları
 // (≈5 MB) uygulamaya gömerdi.
 import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
@@ -16,8 +16,9 @@ import { IBMPlexMono_700Bold } from '@expo-google-fonts/ibm-plex-mono/700Bold';
 import { IBMPlexMono_700Bold_Italic } from '@expo-google-fonts/ibm-plex-mono/700Bold_Italic';
 import { Montserrat_800ExtraBold } from '@expo-google-fonts/montserrat/800ExtraBold';
 import { I18nProvider } from '../i18n';
-import { colors, fonts, spacing } from '../theme';
-import { initUserSchema } from '../db';
+import { ThemeProvider, fonts, makeStyles, spacing, useColors, useTheme } from '../theme';
+import { applyArabicScript, initUserSchema, type ArabicScript } from '../db';
+import { ABAY_FONT, ABAY_FONT_SOURCE, ArabicScriptProvider } from '../arabic-script';
 import { SettingsProvider, useAppSettings } from '../context/settings';
 import { CONTENT_VERSION } from '../content-version';
 import { DB_NAME, LEGACY_DB_NAME, backupUserData, migrateLegacyDatabase } from '../content-update';
@@ -26,6 +27,8 @@ const IS_WEB = Platform.OS === 'web';
 const CONTENT_MARKER = `${FileSystem.documentDirectory}content-version.txt`;
 
 function BootScreen() {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.boot}>
       <Text style={styles.bootBrand}>Ayetanla</Text>
@@ -301,6 +304,7 @@ function FatalScreen({
   allowReset?: boolean;
   hint?: string;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.boot}>
       <Text style={styles.errorTitle}>Açılış tamamlanamadı</Text>
@@ -477,6 +481,20 @@ function ContentGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <ThemedRoot />
+    </ThemeProvider>
+  );
+}
+
+/** Durum çubuğu simgeleri temanın tersi renkte olur. */
+function ThemedStatusBar() {
+  const { scheme } = useTheme();
+  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
+}
+
+function ThemedRoot() {
   const [fontsLoaded, fontError] = useFonts({
     IBMPlexMono_400Regular,
     IBMPlexMono_400Regular_Italic,
@@ -491,7 +509,7 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) {
     return (
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        <ThemedStatusBar />
         <BootScreen />
       </SafeAreaProvider>
     );
@@ -499,7 +517,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <ThemedStatusBar />
       <ErrorBoundary>
         <ContentGate>
           <Suspense fallback={<BootScreen />}>
@@ -535,102 +553,158 @@ function LocalizedApp() {
     }
   }, [settings.lang]);
 
+  const script = useAppliedArabicScript(settings.arabicScript);
+  if (!script) return <BootScreen />;
+
   return (
     <I18nProvider lang={settings.lang}>
-      <AppNavigator />
+      <ArabicScriptProvider value={script}>
+        <AppNavigator />
+      </ArabicScriptProvider>
     </I18nProvider>
   );
 }
 
+/**
+ * Seçilen Kur'an yazısını veritabanına uygular (Abay ise önce yazı tipini
+ * yükler). Hazır olana dek null döner; sonraki değişikliklerde eski içerik
+ * gösterilmeye devam eder, hazır olunca `version` artar.
+ */
+function useAppliedArabicScript(wanted: ArabicScript) {
+  const db = useSQLiteContext();
+  const [applied, setApplied] = useState<{ script: ArabicScript; version: number } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const apply = async (script: ArabicScript) => {
+      if (script === 'abay') await loadFontAsync({ [ABAY_FONT]: ABAY_FONT_SOURCE });
+      await applyArabicScript(db, script);
+      if (alive) setApplied((prev) => ({ script, version: (prev?.version ?? 0) + 1 }));
+    };
+    apply(wanted).catch(async (error) => {
+      console.error('Kur\'an yazısı uygulanamadı:', error);
+      try {
+        await apply('uthmani');
+      } catch {
+        if (alive) setApplied((prev) => ({ script: 'uthmani', version: (prev?.version ?? 0) + 1 }));
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [db, wanted]);
+
+  return applied;
+}
+
 function AppNavigator() {
+  const { scheme, colors } = useTheme();
+  const navigationTheme = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: colors.primary,
+        background: colors.bg,
+        card: colors.surface,
+        text: colors.text,
+        border: colors.border,
+      },
+    };
+  }, [scheme, colors]);
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="cards" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="roots" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="functions" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="familiar" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="intro" options={{ animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="review" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-    </Stack>
+    <NavigationThemeProvider value={navigationTheme}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="cards" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="roots" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="functions" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="familiar" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="intro" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="review" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+      </Stack>
+    </NavigationThemeProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  boot: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  bootBrand: {
-    fontSize: 40,
-    fontFamily: fonts.display,
-    color: colors.primary,
-    letterSpacing: -1,
-  },
-  bootTagline: {
-    marginTop: spacing.xs,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  bootText: {
-    marginTop: spacing.md,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  bootHint: {
-    marginTop: spacing.sm,
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    textAlign: 'center',
-    opacity: 0.7,
-  },
-  errorTitle: {
-    fontSize: 20,
-    fontFamily: fonts.display,
-    color: colors.danger,
-    textAlign: 'center',
-  },
-  errorBody: {
-    marginTop: spacing.sm,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  errorHint: {
-    marginTop: spacing.md,
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    textAlign: 'center',
-    opacity: 0.7,
-  },
-  retry: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: spacing.xl,
-  },
-  retryText: {
-    color: colors.white,
-    fontFamily: fonts.bold,
-  },
-  secondaryAction: {
-    marginTop: spacing.sm,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.lg,
-  },
-  secondaryText: {
-    color: colors.primary,
-    fontFamily: fonts.semibold,
-    fontSize: 12,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    boot: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    bootBrand: {
+      fontSize: 40,
+      fontFamily: fonts.display,
+      color: colors.primary,
+      letterSpacing: -1,
+    },
+    bootTagline: {
+      marginTop: spacing.xs,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    bootText: {
+      marginTop: spacing.md,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    bootHint: {
+      marginTop: spacing.sm,
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+      textAlign: 'center',
+      opacity: 0.7,
+    },
+    errorTitle: {
+      fontSize: 20,
+      fontFamily: fonts.display,
+      color: colors.danger,
+      textAlign: 'center',
+    },
+    errorBody: {
+      marginTop: spacing.sm,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    errorHint: {
+      marginTop: spacing.md,
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+      textAlign: 'center',
+      opacity: 0.7,
+    },
+    retry: {
+      marginTop: spacing.lg,
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: spacing.xl,
+    },
+    retryText: {
+      color: colors.onPrimary,
+      fontFamily: fonts.bold,
+    },
+    secondaryAction: {
+      marginTop: spacing.sm,
+      paddingVertical: 10,
+      paddingHorizontal: spacing.lg,
+    },
+    secondaryText: {
+      color: colors.primary,
+      fontFamily: fonts.semibold,
+      fontSize: 12,
+    },
+  }),
+);

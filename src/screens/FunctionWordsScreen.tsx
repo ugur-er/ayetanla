@@ -5,7 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, Button, Card, Loading, Pill, ProgressBar } from '../components/ui';
 import {
   buildFunctionQuestions,
@@ -30,6 +30,8 @@ type Phase = 'intro' | 'playing' | 'summary';
 const TOTAL_QUESTIONS = 10;
 
 export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -211,7 +213,7 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
             <Ionicons
               name={good ? 'trophy-outline' : 'refresh-outline'}
               size={30}
-              color={good ? colors.primary : '#8A5A18'}
+              color={good ? colors.primary : colors.warning}
             />
           </View>
           <Text style={styles.introTitle}>{t('functions_score', { n: score, total: questions.length })}</Text>
@@ -370,344 +372,346 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontFamily: fonts.display,
-    color: colors.text,
-  },
-  counter: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-  },
-  progress: {
-    marginTop: spacing.sm,
-    marginHorizontal: spacing.lg,
-  },
-  content: {
-    padding: spacing.lg,
-    paddingBottom: 60,
-  },
-  introContent: {
-    padding: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: 60,
-  },
-  introHead: {
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  introIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  goodIcon: {
-    backgroundColor: colors.primarySoft,
-  },
-  warnIcon: {
-    backgroundColor: colors.accentSoft,
-  },
-  introTitle: {
-    fontSize: 24,
-    fontFamily: fonts.display,
-    color: colors.text,
-    textAlign: 'center',
-  },
-  introBody: {
-    marginTop: spacing.sm,
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    lineHeight: 21,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  introNote: {
-    marginTop: spacing.md,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    lineHeight: 18,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  progressLink: {
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 2,
-  },
-  progressLinkText: {
-    fontSize: 12,
-    fontFamily: fonts.semibold,
-    color: colors.primary,
-  },
-  progressCard: {
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  progressHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  progressLabel: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  progressValue: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  introBar: {
-    marginTop: 2,
-  },
-  progressHint: {
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    lineHeight: 16,
-    color: colors.textMuted,
-  },
-  methodCard: {
-    gap: spacing.md,
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  methodRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  methodStep: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  methodNumber: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    color: colors.line,
-  },
-  methodText: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    lineHeight: 19,
-    color: colors.text,
-  },
-  startButton: {
-    marginTop: spacing.sm,
-  },
-  secondaryButton: {
-    marginTop: spacing.sm,
-  },
-  summaryWrap: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    paddingBottom: 60,
-  },
-  summaryProgress: {
-    marginTop: spacing.sm,
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.textMuted,
-  },
-  verseCard: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.surfaceAlt,
-    borderColor: colors.accentSoft,
-    gap: spacing.sm,
-  },
-  verseRef: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  verseText: {
-    fontSize: 24,
-    fontFamily: fonts.regular,
-    lineHeight: 44,
-    color: colors.text,
-    textAlign: 'right',
-  },
-  verseHighlight: {
-    color: colors.primary,
-    fontWeight: '800',
-    backgroundColor: colors.primarySoft,
-  },
-  meal: {
-    fontSize: 14,
-    fontFamily: fonts.regular,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  targetRow: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  targetArabic: {
-    fontSize: 34,
-    lineHeight: 54,
-    color: colors.primary,
-  },
-  targetTranslit: {
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  targetPos: {
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  questionLabel: {
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    fontSize: 14,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  options: {
-    gap: spacing.sm,
-  },
-  option: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  optionPressed: {
-    backgroundColor: colors.surfaceAlt,
-  },
-  optionCorrect: {
-    borderColor: colors.success,
-    backgroundColor: '#E9F5EC',
-  },
-  optionWrong: {
-    borderColor: colors.danger,
-    backgroundColor: '#FBEAE9',
-  },
-  optionText: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-    color: colors.text,
-  },
-  optionTextCorrect: {
-    color: colors.success,
-  },
-  optionTextWrong: {
-    color: colors.danger,
-  },
-  feedbackCard: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-  },
-  feedbackHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  feedbackTitle: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-  },
-  feedbackCorrect: {
-    color: colors.success,
-  },
-  feedbackWrong: {
-    color: colors.danger,
-  },
-  feedbackExplanation: {
-    marginTop: spacing.sm,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  senseBox: {
-    marginTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.md,
-    gap: 6,
-  },
-  senseLabel: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  senseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  senseMeaning: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-    color: colors.text,
-  },
-  senseRef: {
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  masteredButton: {
-    marginTop: spacing.md,
-  },
-  nextButton: {
-    marginTop: spacing.sm,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+    },
+    iconButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitle: {
+      flex: 1,
+      fontSize: 20,
+      fontFamily: fonts.display,
+      color: colors.text,
+    },
+    counter: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+    },
+    progress: {
+      marginTop: spacing.sm,
+      marginHorizontal: spacing.lg,
+    },
+    content: {
+      padding: spacing.lg,
+      paddingBottom: 60,
+    },
+    introContent: {
+      padding: spacing.lg,
+      paddingTop: spacing.xl,
+      paddingBottom: 60,
+    },
+    introHead: {
+      alignItems: 'center',
+      marginBottom: spacing.lg,
+    },
+    introIcon: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
+    goodIcon: {
+      backgroundColor: colors.primarySoft,
+    },
+    warnIcon: {
+      backgroundColor: colors.accentSoft,
+    },
+    introTitle: {
+      fontSize: 24,
+      fontFamily: fonts.display,
+      color: colors.text,
+      textAlign: 'center',
+    },
+    introBody: {
+      marginTop: spacing.sm,
+      fontSize: 14,
+      fontFamily: fonts.regular,
+      lineHeight: 21,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    introNote: {
+      marginTop: spacing.md,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      lineHeight: 18,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    progressLink: {
+      marginTop: spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: 2,
+    },
+    progressLinkText: {
+      fontSize: 12,
+      fontFamily: fonts.semibold,
+      color: colors.primary,
+    },
+    progressCard: {
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    progressHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    progressLabel: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    progressValue: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    introBar: {
+      marginTop: 2,
+    },
+    progressHint: {
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      lineHeight: 16,
+      color: colors.textMuted,
+    },
+    methodCard: {
+      gap: spacing.md,
+      marginTop: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    methodRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.md,
+    },
+    methodStep: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    methodNumber: {
+      fontSize: 12,
+      fontFamily: fonts.bold,
+      color: colors.line,
+    },
+    methodText: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      lineHeight: 19,
+      color: colors.text,
+    },
+    startButton: {
+      marginTop: spacing.sm,
+    },
+    secondaryButton: {
+      marginTop: spacing.sm,
+    },
+    summaryWrap: {
+      flexGrow: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      paddingBottom: 60,
+    },
+    summaryProgress: {
+      marginTop: spacing.sm,
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.textMuted,
+    },
+    verseCard: {
+      marginTop: spacing.lg,
+      backgroundColor: colors.surfaceAlt,
+      borderColor: colors.accentSoft,
+      gap: spacing.sm,
+    },
+    verseRef: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+    },
+    verseText: {
+      fontSize: 24,
+      fontFamily: fonts.regular,
+      lineHeight: 44,
+      color: colors.text,
+      textAlign: 'right',
+    },
+    verseHighlight: {
+      color: colors.primary,
+      fontWeight: '800',
+      backgroundColor: colors.primarySoft,
+    },
+    meal: {
+      fontSize: 14,
+      fontFamily: fonts.regular,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    targetRow: {
+      marginTop: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    targetArabic: {
+      fontSize: 34,
+      lineHeight: 54,
+      color: colors.primary,
+    },
+    targetTranslit: {
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    targetPos: {
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    questionLabel: {
+      marginTop: spacing.md,
+      marginBottom: spacing.sm,
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    options: {
+      gap: spacing.sm,
+    },
+    option: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    optionPressed: {
+      backgroundColor: colors.surfaceAlt,
+    },
+    optionCorrect: {
+      borderColor: colors.success,
+      backgroundColor: colors.successSoft,
+    },
+    optionWrong: {
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerSoft,
+    },
+    optionText: {
+      flex: 1,
+      fontSize: 16,
+      fontFamily: fonts.semibold,
+      color: colors.text,
+    },
+    optionTextCorrect: {
+      color: colors.success,
+    },
+    optionTextWrong: {
+      color: colors.danger,
+    },
+    feedbackCard: {
+      marginTop: spacing.lg,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+    },
+    feedbackHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    feedbackTitle: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+    },
+    feedbackCorrect: {
+      color: colors.success,
+    },
+    feedbackWrong: {
+      color: colors.danger,
+    },
+    feedbackExplanation: {
+      marginTop: spacing.sm,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      lineHeight: 19,
+      color: colors.textMuted,
+    },
+    senseBox: {
+      marginTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: spacing.md,
+      gap: 6,
+    },
+    senseLabel: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+    },
+    senseRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    senseMeaning: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: fonts.semibold,
+      color: colors.text,
+    },
+    senseRef: {
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    masteredButton: {
+      marginTop: spacing.md,
+    },
+    nextButton: {
+      marginTop: spacing.sm,
+    },
+  }),
+);

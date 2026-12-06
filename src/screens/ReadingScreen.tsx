@@ -4,8 +4,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { colors, fonts, radius, spacing } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
+import { useArabicFont, useArabicScript } from '../arabic-script';
 import {
   addCardIfMissing,
   getKnownLemmaIds,
@@ -30,6 +31,10 @@ type Props = {
 };
 
 export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings }: Props) {
+  const styles = useStyles();
+  const arabicFont = useArabicFont();
+  const { script } = useArabicScript();
+  const colors = useColors();
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [surahs, setSurahs] = useState<SurahRow[]>([]);
@@ -277,18 +282,24 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
                 </ArabicText>
               </View>
 
-              <Text style={styles.verseArabic}>
+              <Text style={[styles.verseArabic, arabicFont]}>
                 {(wordsByVerse.get(item.key) ?? []).length > 0
-                  ? (wordsByVerse.get(item.key) ?? []).map((word, i, arr) => (
-                      <Text
-                        key={word.id}
-                        onPress={() => openWord(word)}
-                        style={word.lemma_id && known.has(word.lemma_id) ? styles.wordKnown : undefined}
-                      >
-                        {word.surface}
-                        {i < arr.length - 1 ? ' ' : ''}
-                      </Text>
-                    ))
+                  ? (wordsByVerse.get(item.key) ?? []).map((word, i, arr) => {
+                      // Türk mushafında iki satır tek kelime olabilir (ذُوالْفَضْلِ); bir kez yaz.
+                      const sharesPiece =
+                        script === 'abay' && i > 0 && word.dy_start != null && arr[i - 1].dy_start === word.dy_start;
+                      if (sharesPiece) return null;
+                      return (
+                        <Text
+                          key={word.id}
+                          onPress={() => openWord(word)}
+                          style={word.lemma_id && known.has(word.lemma_id) ? styles.wordKnown : undefined}
+                        >
+                          {word.surface}
+                          {i < arr.length - 1 ? ' ' : ''}
+                        </Text>
+                      );
+                    })
                   : item.text_uthmani}
               </Text>
 
@@ -299,7 +310,7 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
                       <Text style={styles.glossText} numberOfLines={2}>
                         {(lang === 'tr' ? word.gloss_tr : word.gloss_en) || (lang === 'tr' ? word.meaning_tr : word.meaning_en) || '—'}
                       </Text>
-                      <Text style={styles.glossArabic}>{word.surface}</Text>
+                      <Text style={[styles.glossArabic, arabicFont]}>{word.surface}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -381,7 +392,7 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
                         </View>
                       ) : (
                         <Pressable onPress={handleAdd} style={styles.addButton}>
-                          <Ionicons name="add" size={18} color={colors.white} />
+                          <Ionicons name="add" size={18} color={colors.onPrimary} />
                           <Text style={styles.addButtonText}>{t('add_to_cards')}</Text>
                         </Pressable>
                       )}
@@ -405,356 +416,358 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  listHeader: {
-    padding: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: fonts.display,
-    color: colors.primary,
-  },
-  subtitle: {
-    marginTop: 2,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  searchBox: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    height: 44,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: Platform.OS === 'web' ? 16 : 14,
-    fontFamily: fonts.regular,
-    color: colors.text,
-    paddingVertical: 0,
-  },
-  listContent: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: 120,
-  },
-  surahRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  surahNumber: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  surahNumberText: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    color: colors.primary,
-  },
-  surahName: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  surahMeta: {
-    marginTop: 2,
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  surahArabic: {
-    fontSize: 18,
-    lineHeight: 32,
-    color: colors.textMuted,
-  },
-  readerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-  },
-  iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconButtonActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primarySoft,
-  },
-  readerTitle: {
-    fontSize: 17,
-    fontFamily: fonts.bold,
-    color: colors.text,
-  },
-  readerMeta: {
-    marginTop: 1,
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  hintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  hintText: {
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  verseList: {
-    padding: spacing.lg,
-    paddingBottom: 120,
-    gap: spacing.md,
-  },
-  verseCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-  },
-  verseCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  verseRef: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    color: colors.accent,
-    letterSpacing: 0.5,
-  },
-  verseRefArabic: {
-    fontSize: 12,
-    lineHeight: 22,
-    color: colors.textMuted,
-  },
-  verseArabic: {
-    fontSize: 28,
-    lineHeight: 54,
-    color: colors.text,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-  wordKnown: {
-    color: colors.primary,
-  },
-  meal: {
-    marginTop: spacing.sm,
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
-  mealMissing: {
-    marginTop: spacing.sm,
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  glossList: {
-    marginTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
-    gap: 2,
-  },
-  glossRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingVertical: 4,
-  },
-  glossText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  glossArabic: {
-    fontSize: 17,
-    lineHeight: 30,
-    color: colors.text,
-    writingDirection: 'rtl',
-  },
-  footer: {
-    marginTop: spacing.lg,
-    textAlign: 'center',
-    fontSize: 10,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(28,25,23,0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    maxHeight: '78%',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  sheetContent: {
-    paddingBottom: spacing.xxl,
-  },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sheetArabic: {
-    fontSize: 36,
-    lineHeight: 64,
-    color: colors.text,
-  },
-  sheetClose: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetTranslit: {
-    fontFamily: fonts.italic,
-    color: colors.textMuted,
-  },
-  sheetSection: {
-    marginTop: spacing.md,
-  },
-  sheetLabel: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-    marginBottom: 4,
-  },
-  sheetValue: {
-    fontSize: 18,
-    fontFamily: fonts.semibold,
-    color: colors.text,
-    lineHeight: 26,
-  },
-  sheetMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  addButton: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: 13,
-  },
-  addButtonText: {
-    color: colors.white,
-    fontSize: 14,
-    fontFamily: fonts.bold,
-  },
-  inCardsRow: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
-  },
-  inCardsText: {
-    color: colors.primary,
-    fontSize: 13,
-    fontFamily: fonts.bold,
-  },
-  learnedRow: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.md,
-  },
-  learnedText: {
-    color: colors.line,
-    fontSize: 13,
-    fontFamily: fonts.bold,
-  },
-  learnButton: {
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt,
-  },
-  learnButtonText: {
-    color: colors.primary,
-    fontSize: 13,
-    fontFamily: fonts.bold,
-  },
-  sheetRef: {
-    marginTop: spacing.md,
-    textAlign: 'center',
-    fontSize: 11,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    listHeader: {
+      padding: spacing.lg,
+      paddingBottom: spacing.sm,
+    },
+    title: {
+      fontSize: 28,
+      fontFamily: fonts.display,
+      color: colors.primary,
+    },
+    subtitle: {
+      marginTop: 2,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    searchBox: {
+      marginTop: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: spacing.md,
+      height: 44,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: Platform.OS === 'web' ? 16 : 14,
+      fontFamily: fonts.regular,
+      color: colors.text,
+      paddingVertical: 0,
+    },
+    listContent: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: 120,
+    },
+    surahRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    pressed: {
+      opacity: 0.75,
+    },
+    surahNumber: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    surahNumberText: {
+      fontSize: 13,
+      fontFamily: fonts.bold,
+      color: colors.primary,
+    },
+    surahName: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    surahMeta: {
+      marginTop: 2,
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    surahArabic: {
+      fontSize: 18,
+      lineHeight: 32,
+      color: colors.textMuted,
+    },
+    readerHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+    },
+    iconButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    iconButtonActive: {
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.primarySoft,
+    },
+    readerTitle: {
+      fontSize: 17,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    readerMeta: {
+      marginTop: 1,
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    hintRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+    },
+    hintText: {
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    verseList: {
+      padding: spacing.lg,
+      paddingBottom: 120,
+      gap: spacing.md,
+    },
+    verseCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+    },
+    verseCardTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: spacing.sm,
+    },
+    verseRef: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      color: colors.accent,
+      letterSpacing: 0.5,
+    },
+    verseRefArabic: {
+      fontSize: 12,
+      lineHeight: 22,
+      color: colors.textMuted,
+    },
+    verseArabic: {
+      fontSize: 28,
+      lineHeight: 54,
+      color: colors.text,
+      textAlign: 'right',
+      writingDirection: 'rtl',
+    },
+    wordKnown: {
+      color: colors.primary,
+    },
+    meal: {
+      marginTop: spacing.sm,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      lineHeight: 21,
+      color: colors.textMuted,
+    },
+    mealMissing: {
+      marginTop: spacing.sm,
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    glossList: {
+      marginTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: spacing.sm,
+      gap: 2,
+    },
+    glossRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      paddingVertical: 4,
+    },
+    glossText: {
+      flex: 1,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    glossArabic: {
+      fontSize: 17,
+      lineHeight: 30,
+      color: colors.text,
+      writingDirection: 'rtl',
+    },
+    footer: {
+      marginTop: spacing.lg,
+      textAlign: 'center',
+      fontSize: 10,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      maxHeight: '78%',
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+    },
+    sheetContent: {
+      paddingBottom: spacing.xxl,
+    },
+    sheetHandle: {
+      alignSelf: 'center',
+      width: 42,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: colors.border,
+      marginBottom: spacing.md,
+    },
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    sheetArabic: {
+      fontSize: 36,
+      lineHeight: 64,
+      color: colors.text,
+    },
+    sheetClose: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sheetTranslit: {
+      fontFamily: fonts.italic,
+      color: colors.textMuted,
+    },
+    sheetSection: {
+      marginTop: spacing.md,
+    },
+    sheetLabel: {
+      fontSize: 11,
+      fontFamily: fonts.bold,
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: colors.textMuted,
+      marginBottom: 4,
+    },
+    sheetValue: {
+      fontSize: 18,
+      fontFamily: fonts.semibold,
+      color: colors.text,
+      lineHeight: 26,
+    },
+    sheetMetaRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+    },
+    addButton: {
+      marginTop: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      paddingVertical: 13,
+    },
+    addButtonText: {
+      color: colors.onPrimary,
+      fontSize: 14,
+      fontFamily: fonts.bold,
+    },
+    inCardsRow: {
+      marginTop: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 12,
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.md,
+    },
+    inCardsText: {
+      color: colors.primary,
+      fontSize: 13,
+      fontFamily: fonts.bold,
+    },
+    learnedRow: {
+      marginTop: spacing.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 12,
+      backgroundColor: colors.accentSoft,
+      borderRadius: radius.md,
+    },
+    learnedText: {
+      color: colors.line,
+      fontSize: 13,
+      fontFamily: fonts.bold,
+    },
+    learnButton: {
+      marginTop: spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceAlt,
+    },
+    learnButtonText: {
+      color: colors.primary,
+      fontSize: 13,
+      fontFamily: fonts.bold,
+    },
+    sheetRef: {
+      marginTop: spacing.md,
+      textAlign: 'center',
+      fontSize: 11,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+  }),
+);
