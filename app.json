@@ -1,18 +1,18 @@
 {
   "expo": {
     "name": "Ayetanla",
-    "slug": "suffa",
-    "scheme": "suffa",
+    "slug": "ayetanla",
+    "scheme": "ayetanla",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.suffa.quran"
+      "bundleIdentifier": "app.ayetanla.quran"
     },
     "android": {
-      "package": "app.suffa.quran",
+      "package": "app.ayetanla.quran",
       "adaptiveIcon": {
         "backgroundColor": "#F6F6F3",
         "foregroundImage": "./assets/android-icon-foreground.png"
@@ -24,7 +24,7 @@
       "output": "single"
     },
     "experiments": {
-      "baseUrl": "/suffa"
+      "baseUrl": "/ayetanla"
     },
     "plugins": [
       "expo-router",

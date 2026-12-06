@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      SUFFA_VERSION_CODE: ${{ github.run_number }}
+      AYETANLA_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,37 +41,37 @@ jobs:
 
       - name: Decode signing key
         env:
-          SUFFA_KEYSTORE_BASE64: ${{ secrets.SUFFA_KEYSTORE_BASE64 }}
+          AYETANLA_KEYSTORE_BASE64: ${{ secrets.AYETANLA_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$SUFFA_KEYSTORE_BASE64" ]; then
-            echo "::error::SUFFA_KEYSTORE_BASE64 secret tanımlı değil."
+          if [ -z "$AYETANLA_KEYSTORE_BASE64" ]; then
+            echo "::error::AYETANLA_KEYSTORE_BASE64 secret tanımlı değil."
             exit 1
           fi
-          echo "$SUFFA_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/suffa-release.p12"
-          echo "SUFFA_KEYSTORE_PATH=$RUNNER_TEMP/suffa-release.p12" >> "$GITHUB_ENV"
+          echo "$AYETANLA_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ayetanla-release.p12"
+          echo "AYETANLA_KEYSTORE_PATH=$RUNNER_TEMP/ayetanla-release.p12" >> "$GITHUB_ENV"
 
       - name: Build release APK
         working-directory: android
         env:
-          SUFFA_KEYSTORE_PASSWORD: ${{ secrets.SUFFA_KEYSTORE_PASSWORD }}
-          SUFFA_KEY_ALIAS: ${{ secrets.SUFFA_KEY_ALIAS }}
+          AYETANLA_KEYSTORE_PASSWORD: ${{ secrets.AYETANLA_KEYSTORE_PASSWORD }}
+          AYETANLA_KEY_ALIAS: ${{ secrets.AYETANLA_KEY_ALIAS }}
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Verify signature
         run: |
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          cp android/app/build/outputs/apk/release/app-release.apk suffa.apk
-          "$APKSIGNER" verify --print-certs suffa.apk | tee signature.txt
-          grep -q "CN=Suffa" signature.txt
-          ls -lh suffa.apk
+          cp android/app/build/outputs/apk/release/app-release.apk ayetanla.apk
+          "$APKSIGNER" verify --print-certs ayetanla.apk | tee signature.txt
+          grep -q "CN=Ayetanla" signature.txt
+          ls -lh ayetanla.apk
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
-          gh release create "android-${{ github.run_number }}" suffa.apk \
+          gh release create "android-${{ github.run_number }}" ayetanla.apk \
             --target "${{ github.sha }}" \
             --title "Ayetanla Android ${VERSION} (${{ github.run_number }})" \
-            --notes "Otomatik derleme: ${{ github.sha }}. Telefonuna indirip kurmak için suffa.apk dosyasını aç." \
+            --notes "Otomatik derleme: ${{ github.sha }}. Telefonuna indirip kurmak için ayetanla.apk dosyasını aç." \
             --latest

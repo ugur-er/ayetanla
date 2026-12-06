@@ -20,7 +20,7 @@ const guard = `
       // Sürüm değişiminde eski index.html'in işaret ettiği JS parçaları
       // silinmiş olabilir. Bir kez önbelleği atlayarak yeniden yükle.
       (function () {
-        var KEY = 'suffa-chunk-reload';
+        var KEY = 'ayetanla-chunk-reload';
         function reloadOnce() {
           try {
             if (sessionStorage.getItem(KEY)) return;
@@ -65,9 +65,9 @@ const guard = `
         function showFallback() {
           var root = document.getElementById('root');
           if (!root || root.childElementCount > 0) return;
-          if (document.getElementById('suffa-boot-fallback')) return;
+          if (document.getElementById('ayetanla-boot-fallback')) return;
           var box = document.createElement('div');
-          box.id = 'suffa-boot-fallback';
+          box.id = 'ayetanla-boot-fallback';
           box.setAttribute(
             'style',
             'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#F6F6F3;color:#1B1B1B;font-family:ui-monospace,Menlo,Consolas,monospace',
@@ -75,14 +75,14 @@ const guard = `
           box.innerHTML =
             '<div style="font-size:20px;font-weight:800">Ayetanla yüklenemedi</div>' +
             '<div style="font-size:13px;color:#57534E;max-width:320px">İnternet bağlantınızı kontrol edip tekrar deneyin. Sorun sürerse tarayıcıyı kapatıp yeniden açın.</div>' +
-            '<button id="suffa-boot-retry" style="margin-top:8px;padding:12px 24px;border:0;border-radius:12px;background:#3C7A36;color:#fff;font-weight:700;font-size:14px">Yenile</button>';
+            '<button id="ayetanla-boot-retry" style="margin-top:8px;padding:12px 24px;border:0;border-radius:12px;background:#3C7A36;color:#fff;font-weight:700;font-size:14px">Yenile</button>';
           document.body.appendChild(box);
-          var button = document.getElementById('suffa-boot-retry');
+          var button = document.getElementById('ayetanla-boot-retry');
           if (button) button.onclick = function () { location.reload(); };
         }
         setTimeout(showFallback, 20000);
         setInterval(function () {
-          var box = document.getElementById('suffa-boot-fallback');
+          var box = document.getElementById('ayetanla-boot-fallback');
           var root = document.getElementById('root');
           if (box && root && root.childElementCount > 0) box.remove();
         }, 2000);
@@ -93,7 +93,7 @@ const webPolish = `
     <meta name="theme-color" content="#F6F6F3" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <style id="suffa-web-polish">
+    <style id="ayetanla-web-polish">
       html,
       body {
         background-color: #F6F6F3;
@@ -135,7 +135,7 @@ if (html.includes('name="viewport"') && !html.includes('viewport-fit=cover')) {
   changed = true;
 }
 
-if (!html.includes('suffa-web-polish')) {
+if (!html.includes('ayetanla-web-polish')) {
   if (!html.includes('</head>')) {
     throw new Error('index.html içinde </head> bulunamadı.');
   }
@@ -143,7 +143,7 @@ if (!html.includes('suffa-web-polish')) {
   changed = true;
 }
 
-if (!html.includes('suffa-chunk-reload')) {
+if (!html.includes('ayetanla-chunk-reload')) {
   if (!html.includes('</head>')) {
     throw new Error('index.html içinde </head> bulunamadı.');
   }

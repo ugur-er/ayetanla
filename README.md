@@ -1,12 +1,13 @@
 # Ayetanla
 
-(Kod ve paket adlarında eski ad `suffa` korunur: `app.suffa.quran`, `suffa.db`, `/suffa` adresi.)
+(Eski adı Suffa'ydı. Web'de `suffa.db` içindeki ilerleme ilk açılışta `ayetanla.db`'ye
+taşınır; eski `/suffa/` adresi `ugur-er.github.io` sitesinden `/ayetanla/`'ya yönlenir.)
 
 Kur'an Arapçasını okuyabilen ama anlamayan kişiler için ücretsiz kelime öğrenme uygulaması. Arapça her zaman harekeli gösterilir; arayüz Türkçe ve İngilizce'dir.
 
 ## Canlı sürüm (web)
 
-**https://ugur-er.github.io/suffa/**
+**https://ugur-er.github.io/ayetanla/**
 
 Web sürümü deneyseldir: içerik veritabanı (14 MB) ilk açılışta tarayıcıya indirilir ve SQLite/OPFS üzerinde saklanır. Android uygulaması birincil hedeftir.
 
@@ -27,7 +28,7 @@ npx expo export --platform android
 
 ## Android APK
 
-Android uygulaması: **https://github.com/ugur-er/suffa/releases/latest/download/suffa.apk**
+Android uygulaması: **https://github.com/ugur-er/ayetanla/releases/latest/download/ayetanla.apk**
 (web sürümünde Ayarlar → Android uygulaması → APK indir).
 
 APK otomatik derlenmez; değişiklikler toplanınca elle tetiklenir:
@@ -41,9 +42,9 @@ gh workflow run android-apk.yml
 Web sürümü ise her push'ta otomatik yayınlanır.
 
 - İmza: `plugins/withReleaseSigning.js`; anahtar GitHub Secrets'ta
-  (`SUFFA_KEYSTORE_BASE64`, `SUFFA_KEYSTORE_PASSWORD`, `SUFFA_KEY_ALIAS`).
+  (`AYETANLA_KEYSTORE_BASE64`, `AYETANLA_KEYSTORE_PASSWORD`, `AYETANLA_KEY_ALIAS`).
   Secrets yoksa (yerel derleme) Expo'nun debug imzası kullanılır.
-- versionCode: `app.config.js`, CI çalıştırma numarası (`SUFFA_VERSION_CODE`).
+- versionCode: `app.config.js`, CI çalıştırma numarası (`AYETANLA_VERSION_CODE`).
 - **Anahtarı kaybetme:** farklı anahtarla imzalanan APK eski kurulumun üzerine
   kurulamaz. Anahtarın yedeği repo dışında saklanır.
 
@@ -51,7 +52,7 @@ Web sürümü ise her push'ta otomatik yayınlanır.
 
 `main` dalına yapılan her push, GitHub Actions ile web sürümünü derler ve GitHub Pages'e yayınlar (`.github/workflows/deploy-web.yml`).
 
-- Alt yol: `app.json` içindeki `experiments.baseUrl` = `/suffa`
+- Alt yol: `app.json` içindeki `experiments.baseUrl` = `/ayetanla`
 - SPA geri dönüşü: `scripts/prepare-web.mjs` ile `dist/index.html` → `dist/404.html`
 - Jekyll kapalı: `dist/.nojekyll`
 - Eski önbellek koruması: yeni sürümde silinen JS parçaları için sayfa bir kez

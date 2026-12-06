@@ -20,7 +20,7 @@ import { colors, fonts, spacing } from '../theme';
 import { initUserSchema } from '../db';
 import { SettingsProvider, useAppSettings } from '../context/settings';
 import { CONTENT_VERSION } from '../content-version';
-import { backupUserData } from '../content-update';
+import { DB_NAME, LEGACY_DB_NAME, backupUserData, migrateLegacyDatabase } from '../content-update';
 
 const IS_WEB = Platform.OS === 'web';
 const CONTENT_MARKER = `${FileSystem.documentDirectory}content-version.txt`;
@@ -81,7 +81,7 @@ function probeOpfsAccess(): Promise<boolean> {
       resolve(false);
       return;
     }
-    const probeName = `__suffa_probe_${Math.random().toString(36).slice(2)}__`;
+    const probeName = `__ayetanla_probe_${Math.random().toString(36).slice(2)}__`;
     const source = `
       self.onmessage = async (event) => {
         const name = event.data;
@@ -181,7 +181,7 @@ type WebContentState =
 async function inspectWebContent(): Promise<WebContentState> {
   let db: Awaited<ReturnType<typeof openDatabaseAsync>> | null = null;
   try {
-    db = await openDatabaseAsync('suffa.db');
+    db = await openDatabaseAsync(DB_NAME);
     const meta = await db.getFirstAsync<{ value: string }>(
       "SELECT value FROM meta WHERE key = 'content_version'",
     );
@@ -267,7 +267,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
  */
 async function resetWebDatabase(): Promise<void> {
   try {
-    await deleteDatabaseAsync('suffa.db');
+    await deleteDatabaseAsync(DB_NAME);
   } catch {
     // veritabanı yoksa veya kilitliyse sorun değil
   }
@@ -279,7 +279,7 @@ async function resetWebDatabase(): Promise<void> {
     if (root) {
       // Yalnızca bu uygulamanın OPFS klasörünü temizle; aynı origin'deki
       // başka uygulamaların verilerine dokunma.
-      for (const name of ['expo-sqlite', '__suffa_probe__']) {
+      for (const name of ['expo-sqlite']) {
         try {
           await root.removeEntry(name, { recursive: true });
         } catch {
@@ -352,7 +352,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Bound
 
   componentDidCatch(error: Error) {
     // Teşhis için ham hatayı konsola yaz; kullanıcıya dostça mesaj gösterilir.
-    console.error('Suffa başlatma hatası:', error);
+    console.error('Ayetanla başlatma hatası:', error);
   }
 
   render() {
@@ -419,9 +419,9 @@ function ContentGate({ children }: { children: React.ReactNode }) {
           }
           if (inspection.kind === 'reset') {
             // Eski/bozuk kopyadan kullanıcı ilerlemesini kurtarmayı dene.
-            await backupUserData('suffa.db');
+            await backupUserData(DB_NAME);
             try {
-              await deleteDatabaseAsync('suffa.db');
+              await deleteDatabaseAsync(DB_NAME);
             } catch {
               // veritabanı henüz yoksa sorun değil
             }
@@ -429,9 +429,9 @@ function ContentGate({ children }: { children: React.ReactNode }) {
         } else {
           const installed = await readNativeMarker();
           if (installed !== CONTENT_VERSION) {
-            await backupUserData('suffa.db');
+            await backupUserData(DB_NAME);
             try {
-              await deleteDatabaseAsync('suffa.db');
+              await deleteDatabaseAsync(DB_NAME);
             } catch {
               // veritabanı henüz yoksa sorun değil
             }
@@ -439,9 +439,23 @@ function ContentGate({ children }: { children: React.ReactNode }) {
           }
         }
 
+        // "Suffa" adıyla kaydedilmiş ilerlemeyi yeni veritabanına taşı (web'de
+        // aynı origin'de kalan eski dosya). Yerelde dosyanın varlığına
+        // açmadan bakılır.
+        await migrateLegacyDatabase(
+          IS_WEB
+            ? undefined
+            : async () => {
+                const info = await FileSystem.getInfoAsync(
+                  `${FileSystem.documentDirectory}SQLite/${LEGACY_DB_NAME}`,
+                );
+                return info.exists;
+              },
+        );
+
         if (!cancelled) setState('ready');
       } catch (error) {
-        console.error('Suffa içerik denetimi hatası:', error);
+        console.error('Ayetanla içerik denetimi hatası:', error);
         if (!cancelled) {
           const lock = isLockError(error);
           setMessage(friendlyError(error));
@@ -490,7 +504,7 @@ export default function RootLayout() {
         <ContentGate>
           <Suspense fallback={<BootScreen />}>
             <SQLiteProvider
-              databaseName="suffa.db"
+              databaseName={DB_NAME}
               assetSource={{ assetId: require('../../assets/db/content.db') }}
               onInit={initUserSchema}
               useSuspense

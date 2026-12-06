@@ -2,21 +2,21 @@
  * Release APK'yı kendi anahtarımızla imzalar.
  *
  * İmza bilgisi ortam değişkenlerinden okunur (GitHub Actions):
- *   SUFFA_KEYSTORE_PATH, SUFFA_KEYSTORE_PASSWORD, SUFFA_KEY_ALIAS
+ *   AYETANLA_KEYSTORE_PATH, AYETANLA_KEYSTORE_PASSWORD, AYETANLA_KEY_ALIAS
  * Değişkenler yoksa (yerel derleme, fork) Expo şablonundaki debug imzası
  * kullanılır; böylece derleme hiçbir ortamda kırılmaz.
  */
 const { withAppBuildGradle } = require('expo/config-plugins');
 
-const MARKER = '// suffa-release-signing';
+const MARKER = '// ayetanla-release-signing';
 
 const RELEASE_SIGNING = `
         release { ${MARKER}
-            if (System.getenv('SUFFA_KEYSTORE_PATH')) {
-                storeFile file(System.getenv('SUFFA_KEYSTORE_PATH'))
-                storePassword System.getenv('SUFFA_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('SUFFA_KEY_ALIAS')
-                keyPassword System.getenv('SUFFA_KEYSTORE_PASSWORD')
+            if (System.getenv('AYETANLA_KEYSTORE_PATH')) {
+                storeFile file(System.getenv('AYETANLA_KEYSTORE_PATH'))
+                storePassword System.getenv('AYETANLA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('AYETANLA_KEY_ALIAS')
+                keyPassword System.getenv('AYETANLA_KEYSTORE_PASSWORD')
                 storeType 'pkcs12'
             }
         }`;
@@ -45,7 +45,7 @@ function applySigning(gradle) {
     head +
     tail.replace(
       releaseUsesDebug,
-      "$1signingConfig System.getenv('SUFFA_KEYSTORE_PATH') ? signingConfigs.release : signingConfigs.debug",
+      "$1signingConfig System.getenv('AYETANLA_KEYSTORE_PATH') ? signingConfigs.release : signingConfigs.debug",
     );
   return next;
 }

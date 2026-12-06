@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 /** Her zaman en son yayınlanan APK'yı indirir (GitHub Releases). */
-export const ANDROID_APK_URL = 'https://github.com/ugur-er/suffa/releases/latest/download/suffa.apk';
+export const ANDROID_APK_URL = 'https://github.com/ugur-er/ayetanla/releases/latest/download/ayetanla.apk';
 
 /**
  * Ayarlar'daki Android kartının nasıl görüneceğini belirler.

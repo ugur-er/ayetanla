@@ -6,7 +6,12 @@
  * açıldıktan sonra `restorePendingUserData` ile geri yazılır.
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { openDatabaseAsync } from 'expo-sqlite';
+import { deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
+
+/** Uygulamanın veritabanı dosyası. */
+export const DB_NAME = 'ayetanla.db';
+/** Uygulama "Suffa" adını taşırken kullanılan eski veritabanı dosyası. */
+export const LEGACY_DB_NAME = 'suffa.db';
 
 const CARD_COLUMNS =
   'lemma_id, due, stability, difficulty, scheduled_days, reps, lapses, learning_steps, state, last_review, created_at, created_day';
@@ -22,6 +27,94 @@ interface Backup {
 }
 
 let pending: Backup | null = null;
+/** Yedeği geri yazılınca silinecek eski veritabanı (ad değişikliği taşıması). */
+let legacyToDelete: string | null = null;
+
+const LEGACY_CHECKED_KEY = 'ayetanla-legacy-db-checked';
+
+function legacyAlreadyChecked(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(LEGACY_CHECKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markLegacyChecked(): void {
+  try {
+    globalThis.localStorage?.setItem(LEGACY_CHECKED_KEY, '1');
+  } catch {
+    // localStorage kapalıysa denetim sonraki açılışta tekrarlanır
+  }
+}
+
+/**
+ * Eski adlı veritabanındaki ilerlemeyi yeni veritabanına taşımaya hazırlar.
+ *
+ * Eski dosyada ilerleme varsa belleğe alınır ve yeni veritabanı silinir;
+ * `SQLiteProvider` yeni dosyayı içerikten kurar, `restorePendingUserData`
+ * ilerlemeyi geri yazar ve ancak o zaman eski dosyayı siler. Taşıma yarıda
+ * kalırsa eski dosya durduğu için sonraki açılışta baştan yapılır.
+ *
+ * `exists` verilmezse (web) dosya açılıp tablo sayısına bakılır; açmak boş bir
+ * dosya oluşturduğundan boş çıkan dosya hemen silinir.
+ */
+export async function migrateLegacyDatabase(exists?: () => Promise<boolean>): Promise<boolean> {
+  if (legacyAlreadyChecked()) return false;
+  if (exists && !(await exists())) {
+    markLegacyChecked();
+    return false;
+  }
+  let tables = 0;
+  let db: Awaited<ReturnType<typeof openDatabaseAsync>> | null = null;
+  try {
+    db = await openDatabaseAsync(LEGACY_DB_NAME);
+    const row = await db.getFirstAsync<{ n: number }>(
+      "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'",
+    );
+    tables = row?.n ?? 0;
+  } finally {
+    if (db) {
+      try {
+        await db.closeAsync();
+      } catch {
+        // zaten kapanmış olabilir
+      }
+    }
+  }
+  if (tables === 0) {
+    try {
+      await deleteDatabaseAsync(LEGACY_DB_NAME);
+    } catch {
+      // silinemezse sonraki açılışta yeniden denenir
+    }
+    markLegacyChecked();
+    return false;
+  }
+  if (!(await backupUserData(LEGACY_DB_NAME))) {
+    if (!pending) {
+      // Eski dosyada tablo var ama okunamadı: ilerleme kaybolmasın diye
+      // yeni veritabanıyla devam etme, hata göster (sayfa yenilenince tekrar).
+      throw new Error('Eski ilerleme okunamadı (database is locked).');
+    }
+    // Tablolar var ama ilerleme yok: eski dosyayı doğrudan sil.
+    pending = null;
+    try {
+      await deleteDatabaseAsync(LEGACY_DB_NAME);
+    } catch {
+      // silinemezse sonraki açılışta yeniden denenir
+    }
+    markLegacyChecked();
+    return false;
+  }
+  legacyToDelete = LEGACY_DB_NAME;
+  try {
+    await deleteDatabaseAsync(DB_NAME);
+  } catch {
+    // yeni veritabanı henüz yoksa sorun değil
+  }
+  return true;
+}
 
 /** Silmeden önce kullanıcı verisini belleğe alır. Hata olursa null döner. */
 export async function backupUserData(databaseName: string): Promise<boolean> {
@@ -180,6 +273,18 @@ export async function restorePendingUserData(db: SQLiteDatabase): Promise<void> 
       );
     }
   } catch {
-    // geri yükleme başarısız olursa uygulama boş ilerlemeyle devam eder
+    // geri yükleme başarısız olursa uygulama boş ilerlemeyle devam eder;
+    // eski adlı dosya silinmez, sonraki açılışta taşıma yeniden denenir
+    return;
+  }
+  if (legacyToDelete) {
+    const legacy = legacyToDelete;
+    legacyToDelete = null;
+    try {
+      await deleteDatabaseAsync(legacy);
+      markLegacyChecked();
+    } catch {
+      // silinemezse sonraki açılışta taşıma baştan yapılır
+    }
   }
 }
