@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../../i18n';
 import { useAppSettings } from '../../context/settings';
 import { fonts, useColors } from '../../theme';
@@ -10,6 +11,7 @@ export default function TabsLayout() {
   const colors = useColors();
   const { t } = useI18n();
   const { settings } = useAppSettings();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
@@ -21,7 +23,8 @@ export default function TabsLayout() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           display: settings.onboarded && settings.introSeen ? 'flex' : 'none',
-          ...(Platform.OS === 'web' ? { height: 58 } : {}),
+          // Web'de sabit yükseklik; alt güvenli alan (iPhone ana ekran çizgisi) eklenmezse etiketler kesilir.
+          ...(Platform.OS === 'web' ? { height: 58 + insets.bottom } : {}),
         },
         tabBarLabelStyle: {
           fontSize: 11,

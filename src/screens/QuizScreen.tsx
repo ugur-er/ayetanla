@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
@@ -197,74 +198,76 @@ export function QuizScreen({ settings, questMode = false, onRoundComplete }: Pro
   if (phase === 'intro') {
     const tierLabel = (tier: number) => (tier === 100 ? t('quiz_tier_100') : t('quiz_tier_500'));
     return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.introContent}>
-        <View style={styles.introHead}>
-          <View style={styles.introIcon}>
-            <Ionicons name="flash-outline" size={30} color={colors.primary} />
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.introContent}>
+          <View style={styles.introHead}>
+            <View style={styles.introIcon}>
+              <Ionicons name="flash-outline" size={30} color={colors.primary} />
+            </View>
+            <Text style={styles.introTitle}>{t('quiz_title')}</Text>
+            <Text style={styles.introBody}>{questMode ? t('quiz_quest_intro') : t('quiz_intro')}</Text>
           </View>
-          <Text style={styles.introTitle}>{t('quiz_title')}</Text>
-          <Text style={styles.introBody}>{questMode ? t('quiz_quest_intro') : t('quiz_intro')}</Text>
-        </View>
 
-        {questMode ? (
-          <Button
-            label={t('quest_extra_start_quiz')}
-            icon="play"
-            onPress={() => void start(null)}
-            style={styles.questStart}
-          />
-        ) : null}
+          {questMode ? (
+            <Button
+              label={t('quest_extra_start_quiz')}
+              icon="play"
+              onPress={() => void start(null)}
+              style={styles.questStart}
+            />
+          ) : null}
 
-        <Pressable
-          onPress={() => start(null)}
-          style={({ pressed }) => [styles.modeCard, pressed && styles.pressed]}
-        >
-          <View style={styles.modeIcon}>
-            <Ionicons name="albums-outline" size={20} color={colors.primary} />
-          </View>
-          <View style={styles.modeMain}>
-            <Text style={styles.modeTitle}>{t('quiz_cards_mode')}</Text>
-            <Text style={styles.modeNote}>{t('quiz_cards_note')}</Text>
-          </View>
-          <Ionicons name="play-circle" size={26} color={colors.primary} />
-        </Pressable>
+          <Pressable
+            onPress={() => start(null)}
+            style={({ pressed }) => [styles.modeCard, pressed && styles.pressed]}
+          >
+            <View style={styles.modeIcon}>
+              <Ionicons name="albums-outline" size={20} color={colors.primary} />
+            </View>
+            <View style={styles.modeMain}>
+              <Text style={styles.modeTitle}>{t('quiz_cards_mode')}</Text>
+              <Text style={styles.modeNote}>{t('quiz_cards_note')}</Text>
+            </View>
+            <Ionicons name="play-circle" size={26} color={colors.primary} />
+          </Pressable>
 
-        <Text style={styles.sectionLabel}>{t('quiz_challenge')}</Text>
-        <Text style={styles.sectionNote}>{t('quiz_challenge_note')}</Text>
+          <Text style={styles.sectionLabel}>{t('quiz_challenge')}</Text>
+          <Text style={styles.sectionNote}>{t('quiz_challenge_note')}</Text>
 
-        {tiers == null ? (
-          <ActivityIndicator color={colors.primary} style={styles.tierLoading} />
-        ) : (
-          tiers.map((progress) => {
-            const pct = pctOf(progress);
-            return (
-              <Pressable
-                key={progress.tier}
-                onPress={() => start(progress.tier)}
-                style={({ pressed }) => [styles.tierCard, pressed && styles.pressed]}
-              >
-                <View style={styles.tierHeader}>
-                  <Text style={styles.tierTitle}>{tierLabel(progress.tier)}</Text>
-                  <Text style={styles.tierPct}>{pct}%</Text>
-                </View>
-                <ProgressBar value={progress.total > 0 ? progress.learned / progress.total : 0} />
-                <View style={styles.tierFooter}>
-                  <Text style={styles.tierMeta}>
-                    {t('quiz_tier_progress', {
-                      learned: progress.learned,
-                      total: progress.total,
-                      pct,
-                    })}
-                  </Text>
-                  <Ionicons name="play-circle" size={22} color={colors.primary} />
-                </View>
-              </Pressable>
-            );
-          })
-        )}
+          {tiers == null ? (
+            <ActivityIndicator color={colors.primary} style={styles.tierLoading} />
+          ) : (
+            tiers.map((progress) => {
+              const pct = pctOf(progress);
+              return (
+                <Pressable
+                  key={progress.tier}
+                  onPress={() => start(progress.tier)}
+                  style={({ pressed }) => [styles.tierCard, pressed && styles.pressed]}
+                >
+                  <View style={styles.tierHeader}>
+                    <Text style={styles.tierTitle}>{tierLabel(progress.tier)}</Text>
+                    <Text style={styles.tierPct}>{pct}%</Text>
+                  </View>
+                  <ProgressBar value={progress.total > 0 ? progress.learned / progress.total : 0} />
+                  <View style={styles.tierFooter}>
+                    <Text style={styles.tierMeta}>
+                      {t('quiz_tier_progress', {
+                        learned: progress.learned,
+                        total: progress.total,
+                        pct,
+                      })}
+                    </Text>
+                    <Ionicons name="play-circle" size={22} color={colors.primary} />
+                  </View>
+                </Pressable>
+              );
+            })
+          )}
 
-        {noWords ? <Text style={styles.introNote}>{t('quiz_no_words')}</Text> : null}
-      </ScrollView>
+          {noWords ? <Text style={styles.introNote}>{t('quiz_no_words')}</Text> : null}
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -272,169 +275,179 @@ export function QuizScreen({ settings, questMode = false, onRoundComplete }: Pro
     const challengePct = pctOf(resultProgress);
     const good = summaryTotal > 0 && summaryScore / summaryTotal >= 0.7;
     return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.introWrap}>
-        <View style={[styles.introIcon, good ? styles.goodIcon : styles.warnIcon]}>
-          <Ionicons name={good ? 'trophy-outline' : 'refresh-outline'} size={30} color={good ? colors.primary : colors.warning} />
-        </View>
-        {round === 2 ? <Text style={styles.roundBadge}>{t('quiz_round2')}</Text> : null}
-        <Text style={styles.introTitle}>{t('quiz_score', { n: summaryScore, total: summaryTotal })}</Text>
-        {challengeTier != null ? (
-          <>
-            <Text style={styles.introBody}>
-              {t('quiz_challenge_result', {
-                tier: challengeTier,
-                pct: challengePct,
-                learned: resultProgress?.learned ?? 0,
-                total: resultProgress?.total ?? challengeTier,
-              })}
-            </Text>
-            <View style={styles.resultProgress}>
-              <ProgressBar
-                value={resultProgress && resultProgress.total > 0 ? resultProgress.learned / resultProgress.total : 0}
-              />
-            </View>
-          </>
-        ) : null}
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.introWrap}>
+          <View style={[styles.introIcon, good ? styles.goodIcon : styles.warnIcon]}>
+            <Ionicons name={good ? 'trophy-outline' : 'refresh-outline'} size={30} color={good ? colors.primary : colors.warning} />
+          </View>
+          {round === 2 ? <Text style={styles.roundBadge}>{t('quiz_round2')}</Text> : null}
+          <Text style={styles.introTitle}>{t('quiz_score', { n: summaryScore, total: summaryTotal })}</Text>
+          {challengeTier != null ? (
+            <>
+              <Text style={styles.introBody}>
+                {t('quiz_challenge_result', {
+                  tier: challengeTier,
+                  pct: challengePct,
+                  learned: resultProgress?.learned ?? 0,
+                  total: resultProgress?.total ?? challengeTier,
+                })}
+              </Text>
+              <View style={styles.resultProgress}>
+                <ProgressBar
+                  value={resultProgress && resultProgress.total > 0 ? resultProgress.learned / resultProgress.total : 0}
+                />
+              </View>
+            </>
+          ) : null}
 
-        {canRetry ? (
-          <>
-            <Text style={styles.retryNote}>{t('quiz_retry_note', { n: reviewList.length })}</Text>
-            <Button
-              label={t('quiz_retry_missed', { n: reviewList.length })}
-              onPress={retryMissed}
-              icon="refresh"
-              style={styles.startButton}
-            />
-            <Button
-              label={t('quiz_finish')}
-              onPress={finishWithoutRetry}
-              variant="ghost"
-              style={styles.secondaryButton}
-            />
-          </>
-        ) : (
-          <>
-            {savedCount != null && savedCount > 0 ? (
-              <Text style={styles.savedNote}>{t('quiz_missed_saved', { n: savedCount })}</Text>
-            ) : null}
-            {round === 2 && savedCount === 0 ? (
-              <Text style={styles.savedNote}>{t('quiz_retry_all_correct')}</Text>
-            ) : null}
-            {savedCount != null && savedCount > 0 ? (
+          {canRetry ? (
+            <>
+              <Text style={styles.retryNote}>{t('quiz_retry_note', { n: reviewList.length })}</Text>
               <Button
-                label={t('quiz_go_missed')}
-                onPress={() => router.push({ pathname: '/deck', params: { tab: 'missed' } })}
-                icon="alert-circle-outline"
+                label={t('quiz_retry_missed', { n: reviewList.length })}
+                onPress={retryMissed}
+                icon="refresh"
                 style={styles.startButton}
               />
-            ) : null}
-            <Button
-              label={t('quiz_again')}
-              onPress={() => start(challengeTier)}
-              icon="refresh"
-              style={savedCount != null && savedCount > 0 ? styles.secondaryButton : styles.startButton}
-            />
-            <Button
-              label={t('quiz_mode_change')}
-              onPress={() => {
-                setNoWords(false);
-                setPhase('intro');
-                loadTiers();
-              }}
-              variant="ghost"
-              style={styles.secondaryButton}
-            />
-          </>
-        )}
-      </ScrollView>
+              <Button
+                label={t('quiz_finish')}
+                onPress={finishWithoutRetry}
+                variant="ghost"
+                style={styles.secondaryButton}
+              />
+            </>
+          ) : (
+            <>
+              {savedCount != null && savedCount > 0 ? (
+                <Text style={styles.savedNote}>{t('quiz_missed_saved', { n: savedCount })}</Text>
+              ) : null}
+              {round === 2 && savedCount === 0 ? (
+                <Text style={styles.savedNote}>{t('quiz_retry_all_correct')}</Text>
+              ) : null}
+              {savedCount != null && savedCount > 0 ? (
+                <Button
+                  label={t('quiz_go_missed')}
+                  onPress={() => router.push({ pathname: '/deck', params: { tab: 'missed' } })}
+                  icon="alert-circle-outline"
+                  style={styles.startButton}
+                />
+              ) : null}
+              <Button
+                label={t('quiz_again')}
+                onPress={() => start(challengeTier)}
+                icon="refresh"
+                style={savedCount != null && savedCount > 0 ? styles.secondaryButton : styles.startButton}
+              />
+              <Button
+                label={t('quiz_mode_change')}
+                onPress={() => {
+                  setNoWords(false);
+                  setPhase('intro');
+                  loadTiers();
+                }}
+                variant="ghost"
+                style={styles.secondaryButton}
+              />
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   const question = questions[index];
   if (!question) {
     return (
-      <View style={styles.screen}>
-        <EmptyState title={t('quiz_no_words')} icon="help-circle-outline" />
-      </View>
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        <View style={styles.screen}>
+          <EmptyState title={t('quiz_no_words')} icon="help-circle-outline" />
+        </View>
+      </SafeAreaView>
     );
   }
 
   const isCorrect = selected === question.answer;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.topRow}>
-        <Pressable
-          onPress={() => {
-            setPhase('intro');
-            setSelected(null);
-            loadTiers();
-          }}
-          hitSlop={10}
-          accessibilityLabel={t('back')}
-          style={styles.backButton}
-        >
-          <Ionicons name="chevron-back" size={20} color={colors.text} />
-        </Pressable>
-        <Text style={styles.title}>{challengeTier != null ? t('quiz_challenge') : t('quiz_title')}</Text>
-        <Text style={styles.counter}>
-          {index + 1} / {questions.length}
-        </Text>
-      </View>
-      <ProgressBar value={index / questions.length} />
+    <SafeAreaView edges={['top']} style={styles.safe}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <View style={styles.topRow}>
+          <Pressable
+            onPress={() => {
+              setPhase('intro');
+              setSelected(null);
+              loadTiers();
+            }}
+            hitSlop={10}
+            accessibilityLabel={t('back')}
+            style={styles.backButton}
+          >
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
+          </Pressable>
+          <Text style={styles.title}>{challengeTier != null ? t('quiz_challenge') : t('quiz_title')}</Text>
+          <Text style={styles.counter}>
+            {index + 1} / {questions.length}
+          </Text>
+        </View>
+        <ProgressBar value={index / questions.length} />
 
-      <Card style={styles.questionCard}>
-        <Text style={styles.questionLabel}>{t('quiz_question')}</Text>
-        <ArabicText style={styles.questionArabic}>{question.lemma.arabic}</ArabicText>
-        <Text style={styles.questionTranslit}>{question.lemma.translit ?? ''}</Text>
-      </Card>
+        <Card style={styles.questionCard}>
+          <Text style={styles.questionLabel}>{t('quiz_question')}</Text>
+          <ArabicText style={styles.questionArabic}>{question.lemma.arabic}</ArabicText>
+          <Text style={styles.questionTranslit}>{question.lemma.translit ?? ''}</Text>
+        </Card>
 
-      <View style={styles.options}>
-        {question.options.map((option) => {
-          const isAnswer = option === question.answer;
-          const isPicked = option === selected;
-          const showCorrect = selected != null && isAnswer;
-          const showWrong = selected != null && isPicked && !isAnswer;
-          return (
-            <Pressable
-              key={option}
-              disabled={selected != null}
-              onPress={() => setSelected(option)}
-              style={({ pressed }) => [
-                styles.option,
-                pressed && selected == null && styles.optionPressed,
-                showCorrect && styles.optionCorrect,
-                showWrong && styles.optionWrong,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.optionText,
-                  showCorrect && styles.optionTextCorrect,
-                  showWrong && styles.optionTextWrong,
-                  arabicFontStyle(script, option),
+        <View style={styles.options}>
+          {question.options.map((option) => {
+            const isAnswer = option === question.answer;
+            const isPicked = option === selected;
+            const showCorrect = selected != null && isAnswer;
+            const showWrong = selected != null && isPicked && !isAnswer;
+            return (
+              <Pressable
+                key={option}
+                disabled={selected != null}
+                onPress={() => setSelected(option)}
+                style={({ pressed }) => [
+                  styles.option,
+                  pressed && selected == null && styles.optionPressed,
+                  showCorrect && styles.optionCorrect,
+                  showWrong && styles.optionWrong,
                 ]}
               >
-                {option}
-              </Text>
-              {showCorrect ? <Ionicons name="checkmark-circle" size={20} color={colors.success} /> : null}
-              {showWrong ? <Ionicons name="close-circle" size={20} color={colors.danger} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
+                <Text
+                  style={[
+                    styles.optionText,
+                    showCorrect && styles.optionTextCorrect,
+                    showWrong && styles.optionTextWrong,
+                    arabicFontStyle(script, option),
+                  ]}
+                >
+                  {option}
+                </Text>
+                {showCorrect ? <Ionicons name="checkmark-circle" size={20} color={colors.success} /> : null}
+                {showWrong ? <Ionicons name="close-circle" size={20} color={colors.danger} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
 
-      {selected != null ? (
-        <Text style={[styles.feedback, isCorrect ? styles.feedbackCorrect : styles.feedbackWrong]}>
-          {isCorrect ? t('quiz_correct') : t('quiz_correct_answer', { a: question.answer })}
-        </Text>
-      ) : null}
-    </ScrollView>
+        {selected != null ? (
+          <Text style={[styles.feedback, isCorrect ? styles.feedbackCorrect : styles.feedbackWrong]}>
+            {isCorrect ? t('quiz_correct') : t('quiz_correct_answer', { a: question.answer })}
+          </Text>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
     screen: {
       flex: 1,
       backgroundColor: colors.bg,

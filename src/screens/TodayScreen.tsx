@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
@@ -144,343 +145,345 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
     (quest?.stageTotal ?? 0) > 0 ? (quest?.stageLearned ?? 0) / (quest?.stageTotal ?? 1) : 0;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <View>
-          <View style={styles.brandGlow}>
-            <Text style={styles.brand}>Ayetanla</Text>
-          </View>
-          <Text style={styles.greeting}>
-            {t(greetingKey())} — {t('tagline')}
-          </Text>
-        </View>
-        <View style={styles.logoMark}>
-          <Ionicons name="book" size={20} color={colors.accent} />
-        </View>
-      </View>
-
-      <View style={styles.hero}>
-        <View style={styles.questTop}>
-          <Text style={styles.heroLabel}>{t('quest_label')}</Text>
-          {settings.showStreak ? (
-            <View style={styles.questStreak}>
-              <Ionicons name="calendar-outline" size={13} color={colors.primary} />
-              <Text style={styles.questStreakText}>{t('quest_week', { n: stats?.weekActive ?? 0 })}</Text>
+    <SafeAreaView edges={['top']} style={styles.safe}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <View>
+            <View style={styles.brandGlow}>
+              <Text style={styles.brand}>Ayetanla</Text>
             </View>
-          ) : null}
+            <Text style={styles.greeting}>
+              {t(greetingKey())} — {t('tagline')}
+            </Text>
+          </View>
+          <View style={styles.logoMark}>
+            <Ionicons name="book" size={20} color={colors.accent} />
+          </View>
         </View>
 
-        {welcomeBack ? <Text style={styles.heroNote}>{t('welcome_back')}</Text> : null}
+        <View style={styles.hero}>
+          <View style={styles.questTop}>
+            <Text style={styles.heroLabel}>{t('quest_label')}</Text>
+            {settings.showStreak ? (
+              <View style={styles.questStreak}>
+                <Ionicons name="calendar-outline" size={13} color={colors.primary} />
+                <Text style={styles.questStreakText}>{t('quest_week', { n: stats?.weekActive ?? 0 })}</Text>
+              </View>
+            ) : null}
+          </View>
 
-        <View style={styles.questSteps}>
-          <QuestStep
-            label={t('quest_step_review')}
-            detail={
-              quest?.reviewTarget
-                ? `${Math.min(quest.reviewDone, quest.reviewTarget)} / ${quest.reviewTarget}`
-                : t('quest_none')
-            }
-            done={reviewStepDone}
-          />
-          <QuestStep
-            label={t('quest_step_new')}
-            detail={
-              quest?.newPaused && !quest.newDone
-                ? t('quest_new_paused')
-                : quest?.newTarget
-                  ? `${Math.min(quest.newDone, quest.newTarget)} / ${quest.newTarget}`
-                  : t('quest_none')
-            }
-            done={newStepDone}
-          />
-          <QuestStep
-            label={`${t('quest_step_bonus')} · ${bonusLabel}`}
-            detail={quest?.bonusDone ? t('quest_bonus_done') : t('quest_bonus_pending')}
-            done={quest?.bonusDone ?? false}
-          />
-          {quest?.extra ? (
+          {welcomeBack ? <Text style={styles.heroNote}>{t('welcome_back')}</Text> : null}
+
+          <View style={styles.questSteps}>
             <QuestStep
-              label={t(quest.extra === 'quiz' ? 'quest_step_quiz' : 'quest_step_roots')}
+              label={t('quest_step_review')}
               detail={
-                !quest.extraAvailable
-                  ? t('quest_none')
-                  : quest.extraDone
-                    ? t('quest_bonus_done')
-                    : t('quest_bonus_pending')
+                quest?.reviewTarget
+                  ? `${Math.min(quest.reviewDone, quest.reviewTarget)} / ${quest.reviewTarget}`
+                  : t('quest_none')
               }
-              done={quest.extraAvailable && quest.extraDone}
+              done={reviewStepDone}
             />
+            <QuestStep
+              label={t('quest_step_new')}
+              detail={
+                quest?.newPaused && !quest.newDone
+                  ? t('quest_new_paused')
+                  : quest?.newTarget
+                    ? `${Math.min(quest.newDone, quest.newTarget)} / ${quest.newTarget}`
+                    : t('quest_none')
+              }
+              done={newStepDone}
+            />
+            <QuestStep
+              label={`${t('quest_step_bonus')} · ${bonusLabel}`}
+              detail={quest?.bonusDone ? t('quest_bonus_done') : t('quest_bonus_pending')}
+              done={quest?.bonusDone ?? false}
+            />
+            {quest?.extra ? (
+              <QuestStep
+                label={t(quest.extra === 'quiz' ? 'quest_step_quiz' : 'quest_step_roots')}
+                detail={
+                  !quest.extraAvailable
+                    ? t('quest_none')
+                    : quest.extraDone
+                      ? t('quest_bonus_done')
+                      : t('quest_bonus_pending')
+                }
+                done={quest.extraAvailable && quest.extraDone}
+              />
+            ) : null}
+          </View>
+
+          {quest?.extra && quest.extraAvailable && !quest.extraDone ? (
+            <Text style={styles.heroNote}>
+              {t(quest.extra === 'quiz' ? 'quest_extra_note_quiz' : 'quest_extra_note_roots')}
+            </Text>
+          ) : quest?.extra && !quest.extraAvailable ? (
+            <Text style={styles.heroNote}>{t('quest_extra_unavailable')}</Text>
+          ) : null}
+
+          {quest?.newPaused ? (
+            <Text style={styles.heroNote}>{t('quest_backlog_note', { n: quest.reviewDeferred })}</Text>
+          ) : null}
+
+          <View style={styles.heroProgress}>
+            <View style={styles.progressRow}>
+              <Text style={styles.progressText}>{t('quest_progress_title')}</Text>
+              <Text style={styles.progressText}>{t('quest_progress', { done: doneSteps, total: totalSteps })}</Text>
+            </View>
+            <ProgressBar value={doneSteps / totalSteps} style={styles.heroBar} />
+          </View>
+
+          {quest?.completed ? (
+            <View style={[styles.heroButton, styles.heroButtonDone]}>
+              <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
+              <Text style={[styles.heroButtonText, styles.heroButtonTextDone]}>{t('quest_done')}</Text>
+            </View>
+          ) : quest && quest.coreDone && quest.bonusDone && quest.extra ? (
+            <Pressable
+              onPress={() => quest.extra && onStartExtra(quest.extra)}
+              style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.85 : 1 }]}
+            >
+              <Ionicons
+                name={quest.extra === 'quiz' ? 'flash' : 'git-network'}
+                size={18}
+                color={colors.onPrimary}
+              />
+              <Text style={styles.heroButtonText}>
+                {t(quest.extra === 'quiz' ? 'quest_extra_start_quiz' : 'quest_extra_start_roots')}
+              </Text>
+            </Pressable>
+          ) : quest && quest.coreDone ? (
+            <Pressable
+              onPress={handleBonus}
+              style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.85 : 1 }]}
+            >
+              <Ionicons name="sparkles" size={18} color={colors.onPrimary} />
+              <Text style={styles.heroButtonText}>{t('quest_bonus_start')}</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleStart}
+              disabled={planCount === 0}
+              style={({ pressed }) => [
+                styles.heroButton,
+                { opacity: planCount === 0 ? 0.55 : pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Ionicons
+                name={planCount === 0 ? 'checkmark-circle-outline' : 'play'}
+                size={18}
+                color={colors.onPrimary}
+              />
+              <Text style={styles.heroButtonText}>
+                {planCount === 0 ? t('no_cards_title') : t('quest_start')}
+              </Text>
+            </Pressable>
+          )}
+          <Text style={[styles.heroHint, quest?.minDone && !quest.completed && styles.heroHintDone]}>
+            {heroHint}
+          </Text>
+        </View>
+
+        <View style={styles.pathCard}>
+          <View style={styles.coverageHeader}>
+            <Ionicons name="trail-sign-outline" size={16} color={colors.accent} />
+            <Text style={styles.coverageTitle}>{t('stage_path_title')}</Text>
+            <View style={{ flex: 1 }} />
+            <Text style={styles.pathCurrent}>{t(stageLabelKey(settings.stage))}</Text>
+          </View>
+
+          <View style={styles.pathRow}>
+            {STAGES.map((stage, index) => {
+              const active = stage === settings.stage;
+              return (
+                <React.Fragment key={stage}>
+                  {index > 0 ? (
+                    <View style={[styles.pathLine, settings.stage >= stage && styles.pathLineActive]} />
+                  ) : null}
+                  <View style={styles.pathStop}>
+                    <View style={[styles.pathDot, active && styles.pathDotActive]} />
+                    <Text style={[styles.pathLabel, active && styles.pathLabelActive]}>
+                      {stage === 3833 ? t('stage_path_all') : stage}
+                    </Text>
+                  </View>
+                </React.Fragment>
+              );
+            })}
+          </View>
+
+          <ProgressBar value={stagePct} style={styles.pathBar} />
+          <Text style={styles.coverageHint}>
+            {t('stage_path_learned', {
+              learned: quest?.stageLearned ?? 0,
+              total: quest?.stageTotal ?? settings.stage,
+            })}
+            {stageNext
+              ? `  ·  ${t('stage_path_next', { stage: stageNext })}`
+              : `  ·  ${t('stage_path_done')}`}
+          </Text>
+        </View>
+
+        <View style={styles.statsRow}>
+          <StatBox label={t('stat_learned')} value={String(stats?.learned ?? 0)} icon="sparkles-outline" />
+          {settings.showStreak ? (
+            <StatBox label={t('stat_streak')} value={`${stats?.streak ?? 0}`} icon="flame-outline" />
           ) : null}
         </View>
 
-        {quest?.extra && quest.extraAvailable && !quest.extraDone ? (
-          <Text style={styles.heroNote}>
-            {t(quest.extra === 'quiz' ? 'quest_extra_note_quiz' : 'quest_extra_note_roots')}
-          </Text>
-        ) : quest?.extra && !quest.extraAvailable ? (
-          <Text style={styles.heroNote}>{t('quest_extra_unavailable')}</Text>
-        ) : null}
-
-        {quest?.newPaused ? (
-          <Text style={styles.heroNote}>{t('quest_backlog_note', { n: quest.reviewDeferred })}</Text>
-        ) : null}
-
-        <View style={styles.heroProgress}>
-          <View style={styles.progressRow}>
-            <Text style={styles.progressText}>{t('quest_progress_title')}</Text>
-            <Text style={styles.progressText}>{t('quest_progress', { done: doneSteps, total: totalSteps })}</Text>
+        <View style={styles.coverageCard}>
+          <View style={styles.coverageHeader}>
+            <Ionicons name="eye-outline" size={16} color={colors.accent} />
+            <Text style={styles.coverageTitle}>{t('stat_coverage')}</Text>
           </View>
-          <ProgressBar value={doneSteps / totalSteps} style={styles.heroBar} />
-        </View>
-
-        {quest?.completed ? (
-          <View style={[styles.heroButton, styles.heroButtonDone]}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
-            <Text style={[styles.heroButtonText, styles.heroButtonTextDone]}>{t('quest_done')}</Text>
-          </View>
-        ) : quest && quest.coreDone && quest.bonusDone && quest.extra ? (
-          <Pressable
-            onPress={() => quest.extra && onStartExtra(quest.extra)}
-            style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.85 : 1 }]}
-          >
-            <Ionicons
-              name={quest.extra === 'quiz' ? 'flash' : 'git-network'}
-              size={18}
-              color={colors.onPrimary}
-            />
-            <Text style={styles.heroButtonText}>
-              {t(quest.extra === 'quiz' ? 'quest_extra_start_quiz' : 'quest_extra_start_roots')}
-            </Text>
-          </Pressable>
-        ) : quest && quest.coreDone ? (
-          <Pressable
-            onPress={handleBonus}
-            style={({ pressed }) => [styles.heroButton, { opacity: pressed ? 0.85 : 1 }]}
-          >
-            <Ionicons name="sparkles" size={18} color={colors.onPrimary} />
-            <Text style={styles.heroButtonText}>{t('quest_bonus_start')}</Text>
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={handleStart}
-            disabled={planCount === 0}
-            style={({ pressed }) => [
-              styles.heroButton,
-              { opacity: planCount === 0 ? 0.55 : pressed ? 0.85 : 1 },
-            ]}
-          >
-            <Ionicons
-              name={planCount === 0 ? 'checkmark-circle-outline' : 'play'}
-              size={18}
-              color={colors.onPrimary}
-            />
-            <Text style={styles.heroButtonText}>
-              {planCount === 0 ? t('no_cards_title') : t('quest_start')}
-            </Text>
-          </Pressable>
-        )}
-        <Text style={[styles.heroHint, quest?.minDone && !quest.completed && styles.heroHintDone]}>
-          {heroHint}
-        </Text>
-      </View>
-
-      <View style={styles.pathCard}>
-        <View style={styles.coverageHeader}>
-          <Ionicons name="trail-sign-outline" size={16} color={colors.accent} />
-          <Text style={styles.coverageTitle}>{t('stage_path_title')}</Text>
-          <View style={{ flex: 1 }} />
-          <Text style={styles.pathCurrent}>{t(stageLabelKey(settings.stage))}</Text>
-        </View>
-
-        <View style={styles.pathRow}>
-          {STAGES.map((stage, index) => {
-            const active = stage === settings.stage;
-            return (
-              <React.Fragment key={stage}>
-                {index > 0 ? (
-                  <View style={[styles.pathLine, settings.stage >= stage && styles.pathLineActive]} />
-                ) : null}
-                <View style={styles.pathStop}>
-                  <View style={[styles.pathDot, active && styles.pathDotActive]} />
-                  <Text style={[styles.pathLabel, active && styles.pathLabelActive]}>
-                    {stage === 3833 ? t('stage_path_all') : stage}
-                  </Text>
-                </View>
-              </React.Fragment>
-            );
-          })}
-        </View>
-
-        <ProgressBar value={stagePct} style={styles.pathBar} />
-        <Text style={styles.coverageHint}>
-          {t('stage_path_learned', {
-            learned: quest?.stageLearned ?? 0,
-            total: quest?.stageTotal ?? settings.stage,
-          })}
-          {stageNext
-            ? `  ·  ${t('stage_path_next', { stage: stageNext })}`
-            : `  ·  ${t('stage_path_done')}`}
-        </Text>
-      </View>
-
-      <View style={styles.statsRow}>
-        <StatBox label={t('stat_learned')} value={String(stats?.learned ?? 0)} icon="sparkles-outline" />
-        {settings.showStreak ? (
-          <StatBox label={t('stat_streak')} value={`${stats?.streak ?? 0}`} icon="flame-outline" />
-        ) : null}
-      </View>
-
-      <View style={styles.coverageCard}>
-        <View style={styles.coverageHeader}>
-          <Ionicons name="eye-outline" size={16} color={colors.accent} />
-          <Text style={styles.coverageTitle}>{t('stat_coverage')}</Text>
-        </View>
-        <CoverageStat
-          label={t('coverage_reviewed')}
-          hint={t('coverage_reviewed_hint')}
-          pct={stats?.reviewedCoverage ?? 0}
-          lang={lang}
-          color={colors.primary}
-          track={colors.primarySoft}
-        />
-        <CoverageStat
-          label={t('coverage_learned')}
-          hint={t('coverage_learned_hint')}
-          pct={stats?.learnedCoverage ?? 0}
-          lang={lang}
-          color={colors.line}
-          track={colors.accentSoft}
-        />
-      </View>
-
-      <Pressable
-        onPress={onOpenFunctions}
-        style={({ pressed }) => [styles.functionCard, pressed && styles.cardsRowPressed]}
-      >
-        <View style={styles.coverageHeader}>
-          <Ionicons name="git-branch-outline" size={16} color={colors.accent} />
-          <Text style={styles.coverageTitle}>{t('functions_title')}</Text>
-          <View style={{ flex: 1 }} />
-          <Text style={styles.functionCount}>
-            {stats?.functionMastered ?? 0} / {stats?.functionTotal ?? 0}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </View>
-        <View style={styles.functionTrack}>
-          <View
-            style={[
-              styles.functionFill,
-              { width: `${Math.max(0, Math.min(100, stats?.functionCoverage ?? 0))}%` },
-            ]}
+          <CoverageStat
+            label={t('coverage_reviewed')}
+            hint={t('coverage_reviewed_hint')}
+            pct={stats?.reviewedCoverage ?? 0}
+            lang={lang}
+            color={colors.primary}
+            track={colors.primarySoft}
+          />
+          <CoverageStat
+            label={t('coverage_learned')}
+            hint={t('coverage_learned_hint')}
+            pct={stats?.learnedCoverage ?? 0}
+            lang={lang}
+            color={colors.line}
+            track={colors.accentSoft}
           />
         </View>
-        <Text style={styles.coverageHint}>{t('functions_widget_hint')}</Text>
-      </Pressable>
 
-      {familiarCount > 0 ? (
         <Pressable
-          onPress={onOpenFamiliar}
-          style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}
+          onPress={onOpenFunctions}
+          style={({ pressed }) => [styles.functionCard, pressed && styles.cardsRowPressed]}
         >
+          <View style={styles.coverageHeader}>
+            <Ionicons name="git-branch-outline" size={16} color={colors.accent} />
+            <Text style={styles.coverageTitle}>{t('functions_title')}</Text>
+            <View style={{ flex: 1 }} />
+            <Text style={styles.functionCount}>
+              {stats?.functionMastered ?? 0} / {stats?.functionTotal ?? 0}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          </View>
+          <View style={styles.functionTrack}>
+            <View
+              style={[
+                styles.functionFill,
+                { width: `${Math.max(0, Math.min(100, stats?.functionCoverage ?? 0))}%` },
+              ]}
+            />
+          </View>
+          <Text style={styles.coverageHint}>{t('functions_widget_hint')}</Text>
+        </Pressable>
+
+        {familiarCount > 0 ? (
+          <Pressable
+            onPress={onOpenFamiliar}
+            style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}
+          >
+            <View style={styles.cardsIcon}>
+              <Ionicons name="hand-left-outline" size={18} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardsTitle}>{t('familiar_card_title')}</Text>
+              <Text style={styles.cardsMeta}>{t('familiar_card_body', { n: familiarCount })}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+
+        <Pressable onPress={onOpenCards} style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}>
           <View style={styles.cardsIcon}>
-            <Ionicons name="hand-left-outline" size={18} color={colors.primary} />
+            <Ionicons name="albums-outline" size={18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.cardsTitle}>{t('familiar_card_title')}</Text>
-            <Text style={styles.cardsMeta}>{t('familiar_card_body', { n: familiarCount })}</Text>
+            <Text style={styles.cardsTitle}>{t('my_cards')}</Text>
+            <Text style={styles.cardsMeta}>
+              {lang === 'en' && (stats?.introduced ?? 0) === 1
+                ? '1 word'
+                : t('n_words', { n: stats?.introduced ?? 0 })}
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </Pressable>
-      ) : null}
 
-      <Pressable onPress={onOpenCards} style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}>
-        <View style={styles.cardsIcon}>
-          <Ionicons name="albums-outline" size={18} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.cardsTitle}>{t('my_cards')}</Text>
-          <Text style={styles.cardsMeta}>
-            {lang === 'en' && (stats?.introduced ?? 0) === 1
-              ? '1 word'
-              : t('n_words', { n: stats?.introduced ?? 0 })}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </Pressable>
-
-      <Pressable onPress={onOpenContext} style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}>
-        <View style={styles.cardsIcon}>
-          <Ionicons name="reader-outline" size={18} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.cardsTitle}>{t('context_title')}</Text>
-          <Text style={styles.cardsMeta}>{t('context_today_note')}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </Pressable>
-
-      <Pressable onPress={onOpenRoots} style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}>
-        <View style={styles.cardsIcon}>
-          <Ionicons name="git-network-outline" size={18} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.cardsTitle}>{t('roots_title')}</Text>
-          <Text style={styles.cardsMeta}>{t('roots_today_note')}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </Pressable>
-
-      {word ? (
-        <View style={styles.wordCard}>
-          <View style={styles.wordHeader}>
-            <Text style={styles.wordLabel}>{t('word_of_day')}</Text>
-            <Pill label={categoryLabel(word.category, t)} tone="gold" />
+        <Pressable onPress={onOpenContext} style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}>
+          <View style={styles.cardsIcon}>
+            <Ionicons name="reader-outline" size={18} color={colors.primary} />
           </View>
-          <ArabicText style={styles.wordArabic}>{word.arabic}</ArabicText>
-          <Text style={styles.wordTranslit}>{word.translit ?? ''}</Text>
-          <Text style={styles.wordMeaning}>{lang === 'tr' ? word.meaning_tr : word.meaning_en}</Text>
-          <View style={styles.wordMeta}>
-            <Text style={styles.wordMetaText}>
-              {word.root ? `${t('root')}: ${isolateRtl(word.root)}` : ''}
-              {word.root ? '  ·  ' : ''}
-              {word.occurrences} {t('occurrences')}
-            </Text>
-            {wordLearned ? <Pill label={t('learned_in_cards')} tone="green" /> : null}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardsTitle}>{t('context_title')}</Text>
+            <Text style={styles.cardsMeta}>{t('context_today_note')}</Text>
           </View>
-          {wordLearned ? null : (
-            <Pressable
-              onPress={handleAddWord}
-              disabled={wordInCards}
-              style={({ pressed }) => [styles.wordButton, { opacity: wordInCards ? 0.6 : pressed ? 0.8 : 1 }]}
-            >
-              <Ionicons name={wordInCards ? 'checkmark' : 'add'} size={16} color={colors.primary} />
-              <Text style={styles.wordButtonText}>{wordInCards ? t('in_cards') : t('add_to_cards')}</Text>
-            </Pressable>
-          )}
-        </View>
-      ) : null}
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
 
-      {activeSurah ? (
-        <Card style={styles.readCard}>
-          <View style={styles.readRow}>
-            <View style={styles.readIcon}>
-              <Ionicons name="book-outline" size={20} color={colors.primary} />
+        <Pressable onPress={onOpenRoots} style={({ pressed }) => [styles.cardsRow, pressed && styles.cardsRowPressed]}>
+          <View style={styles.cardsIcon}>
+            <Ionicons name="git-network-outline" size={18} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardsTitle}>{t('roots_title')}</Text>
+            <Text style={styles.cardsMeta}>{t('roots_today_note')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+
+        {word ? (
+          <View style={styles.wordCard}>
+            <View style={styles.wordHeader}>
+              <Text style={styles.wordLabel}>{t('word_of_day')}</Text>
+              <Pill label={categoryLabel(word.category, t)} tone="gold" />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.readTitle}>{t('continue_reading')}</Text>
-              <Text style={styles.readSubtitle}>
-                {activeSurah.number}. {surahTitle(activeSurah, lang)} · {activeSurah.verses_count} {t('verses')}
+            <ArabicText style={styles.wordArabic}>{word.arabic}</ArabicText>
+            <Text style={styles.wordTranslit}>{word.translit ?? ''}</Text>
+            <Text style={styles.wordMeaning}>{lang === 'tr' ? word.meaning_tr : word.meaning_en}</Text>
+            <View style={styles.wordMeta}>
+              <Text style={styles.wordMetaText}>
+                {word.root ? `${t('root')}: ${isolateRtl(word.root)}` : ''}
+                {word.root ? '  ·  ' : ''}
+                {word.occurrences} {t('occurrences')}
               </Text>
+              {wordLearned ? <Pill label={t('learned_in_cards')} tone="green" /> : null}
             </View>
-            <Pressable onPress={() => onOpenReading(activeSurah.number)} hitSlop={8} style={styles.readButton}>
-              <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />
-            </Pressable>
+            {wordLearned ? null : (
+              <Pressable
+                onPress={handleAddWord}
+                disabled={wordInCards}
+                style={({ pressed }) => [styles.wordButton, { opacity: wordInCards ? 0.6 : pressed ? 0.8 : 1 }]}
+              >
+                <Ionicons name={wordInCards ? 'checkmark' : 'add'} size={16} color={colors.primary} />
+                <Text style={styles.wordButtonText}>{wordInCards ? t('in_cards') : t('add_to_cards')}</Text>
+              </Pressable>
+            )}
           </View>
-        </Card>
-      ) : null}
+        ) : null}
 
-      <Text style={styles.footerNote}>{t('tagline')}</Text>
-    </ScrollView>
+        {activeSurah ? (
+          <Card style={styles.readCard}>
+            <View style={styles.readRow}>
+              <View style={styles.readIcon}>
+                <Ionicons name="book-outline" size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.readTitle}>{t('continue_reading')}</Text>
+                <Text style={styles.readSubtitle}>
+                  {activeSurah.number}. {surahTitle(activeSurah, lang)} · {activeSurah.verses_count} {t('verses')}
+                </Text>
+              </View>
+              <Pressable onPress={() => onOpenReading(activeSurah.number)} hitSlop={8} style={styles.readButton}>
+                <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />
+              </Pressable>
+            </View>
+          </Card>
+        ) : null}
+
+        <Text style={styles.footerNote}>{t('tagline')}</Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -550,6 +553,10 @@ function StatBox({ label, value, icon }: { label: string; value: string; icon: R
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
     screen: {
       flex: 1,
       backgroundColor: colors.bg,

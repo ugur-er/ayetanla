@@ -28,7 +28,7 @@ export default function ContextRoute() {
   }, [router]);
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: colors.bg }}>
       <ContextScreen
         key={`${nonce ?? 'route'}-${scriptVersion}`}
         settings={settings}

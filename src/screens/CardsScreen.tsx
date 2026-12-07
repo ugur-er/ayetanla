@@ -172,7 +172,7 @@ export function CardsScreen({ asTab = false }: { asTab?: boolean } = {}) {
           : t('missed_words');
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: asTab ? 0 : insets.bottom }]}>
       <View style={styles.header}>
         {asTab ? null : (
           <Pressable onPress={handleBack} hitSlop={10} style={styles.iconButton}>
@@ -322,7 +322,7 @@ export function CardsScreen({ asTab = false }: { asTab?: boolean } = {}) {
         <Pressable style={styles.backdrop} onPress={() => setDetail(null)}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             {detail ? (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetContent}>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.sheetContent, { paddingBottom: spacing.xxl + insets.bottom }]}>
                 <View style={styles.sheetHandle} />
                 <View style={styles.sheetHeader}>
                   <ArabicText style={styles.sheetArabic}>{detail.arabic}</ArabicText>

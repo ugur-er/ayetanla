@@ -75,7 +75,7 @@ export function WordListScreen() {
   ];
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
         <Pressable onPress={back} hitSlop={10} style={styles.iconButton} accessibilityLabel={t('back')}>
           <Ionicons name="chevron-back" size={20} color={colors.text} />

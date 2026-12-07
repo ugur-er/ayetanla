@@ -125,7 +125,7 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
 
   if (phase === 'intro') {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.iconButton}>
             <Ionicons name="chevron-back" size={20} color={colors.text} />
@@ -203,7 +203,7 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
   if (phase === 'summary') {
     const good = questions.length > 0 && score / questions.length >= 0.7;
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.iconButton}>
             <Ionicons name="chevron-back" size={20} color={colors.text} />
@@ -235,7 +235,7 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
   const question = questions[index];
   if (!question) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScrollView contentContainerStyle={styles.introContent}>
           <Text style={styles.introBody}>{t('functions_no_words')}</Text>
         </ScrollView>
@@ -248,7 +248,7 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
   const split = clozeSplit(question.text, question.position);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
         <Pressable onPress={onClose} hitSlop={10} style={styles.iconButton}>
           <Ionicons name="chevron-back" size={20} color={colors.text} />

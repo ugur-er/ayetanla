@@ -199,7 +199,7 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
 
   if (phase === 'intro') {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.iconButton}>
             <Ionicons name="chevron-back" size={20} color={colors.text} />
@@ -246,7 +246,7 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
   if (phase === 'summary') {
     const good = questions.length > 0 && score / questions.length >= 0.7;
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.iconButton}>
             <Ionicons name="chevron-back" size={20} color={colors.text} />
@@ -273,7 +273,7 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
   const question = questions[index];
   if (!question) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ScrollView contentContainerStyle={styles.introContent}>
           <Text style={styles.introBody}>{t('roots_no_words')}</Text>
         </ScrollView>
@@ -289,7 +289,7 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
     question.verse?.position != null ? clozeSplit(question.verse.text, question.verse.position) : null;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
         <Pressable onPress={onClose} hitSlop={10} style={styles.iconButton}>
           <Ionicons name="chevron-back" size={20} color={colors.text} />

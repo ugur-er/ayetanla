@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
@@ -31,6 +32,7 @@ type Props = {
 };
 
 export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings }: Props) {
+  const insets = useSafeAreaInsets();
   const styles = useStyles();
   const arabicFont = useArabicFont();
   const { script } = useArabicScript();
@@ -187,237 +189,245 @@ export function ReadingScreen({ settings, focusSurah, focusNonce, updateSettings
 
   if (selected == null) {
     return (
-      <View style={styles.screen}>
-        <View style={styles.listHeader}>
-          <Text style={styles.title}>{t('reading_title')}</Text>
-          <Text style={styles.subtitle}>{t('choose_surah')}</Text>
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={16} color={colors.textMuted} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('search_surah')}
-              placeholderTextColor={colors.textMuted}
-              style={styles.searchInput}
-              returnKeyType="search"
-            />
-            {query.length > 0 ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
-              </Pressable>
-            ) : null}
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        <View style={styles.screen}>
+          <View style={styles.listHeader}>
+            <Text style={styles.title}>{t('reading_title')}</Text>
+            <Text style={styles.subtitle}>{t('choose_surah')}</Text>
+            <View style={styles.searchBox}>
+              <Ionicons name="search" size={16} color={colors.textMuted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('search_surah')}
+                placeholderTextColor={colors.textMuted}
+                style={styles.searchInput}
+                returnKeyType="search"
+              />
+              {query.length > 0 ? (
+                <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
-        </View>
 
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => String(item.number)}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={<EmptyState title={t('search_surah')} icon="search-outline" />}
-          renderItem={({ item }) => (
-            <Pressable onPress={() => openSurah(item.number)} style={({ pressed }) => [styles.surahRow, pressed && styles.pressed]}>
-              <View style={styles.surahNumber}>
-                <Text style={styles.surahNumberText}>{item.number}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.surahName}>{surahTitle(item, lang)}</Text>
-                <Text style={styles.surahMeta}>
-                  {item.verses_count}{' '}
-                  {lang === 'en' && item.verses_count !== 1 ? t('verses') : t('verse_short')} ·{' '}
-                  {revelationLabel(item.revelation_place, t)}
-                </Text>
-              </View>
-              <ArabicText style={styles.surahArabic}>{item.name_arabic}</ArabicText>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </Pressable>
-          )}
-        />
-      </View>
+          <FlatList
+            data={filtered}
+            keyExtractor={(item) => String(item.number)}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={<EmptyState title={t('search_surah')} icon="search-outline" />}
+            renderItem={({ item }) => (
+              <Pressable onPress={() => openSurah(item.number)} style={({ pressed }) => [styles.surahRow, pressed && styles.pressed]}>
+                <View style={styles.surahNumber}>
+                  <Text style={styles.surahNumberText}>{item.number}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.surahName}>{surahTitle(item, lang)}</Text>
+                  <Text style={styles.surahMeta}>
+                    {item.verses_count}{' '}
+                    {lang === 'en' && item.verses_count !== 1 ? t('verses') : t('verse_short')} ·{' '}
+                    {revelationLabel(item.revelation_place, t)}
+                  </Text>
+                </View>
+                <ArabicText style={styles.surahArabic}>{item.name_arabic}</ArabicText>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </Pressable>
+            )}
+          />
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.readerHeader}>
-        <Pressable onPress={() => setSelected(null)} hitSlop={10} style={styles.iconButton}>
-          <Ionicons name="chevron-back" size={20} color={colors.text} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.readerTitle}>
-            {current ? `${current.number}. ${surahTitle(current, lang)}` : ''}
-          </Text>
-          <Text style={styles.readerMeta}>
-            {current
-              ? `${current.verses_count} ${lang === 'en' && current.verses_count !== 1 ? t('verses') : t('verse_short')} · ${revelationLabel(current.revelation_place, t)}`
-              : ''}
-          </Text>
+    <SafeAreaView edges={['top']} style={styles.safe}>
+      <View style={styles.screen}>
+        <View style={styles.readerHeader}>
+          <Pressable onPress={() => setSelected(null)} hitSlop={10} style={styles.iconButton}>
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.readerTitle}>
+              {current ? `${current.number}. ${surahTitle(current, lang)}` : ''}
+            </Text>
+            <Text style={styles.readerMeta}>
+              {current
+                ? `${current.verses_count} ${lang === 'en' && current.verses_count !== 1 ? t('verses') : t('verse_short')} · ${revelationLabel(current.revelation_place, t)}`
+                : ''}
+            </Text>
+          </View>
+          <Pressable onPress={toggleGlosses} hitSlop={10} style={[styles.iconButton, showGlosses && styles.iconButtonActive]}>
+            <Ionicons name={showGlosses ? 'eye' : 'eye-off-outline'} size={18} color={showGlosses ? colors.primary : colors.textMuted} />
+          </Pressable>
         </View>
-        <Pressable onPress={toggleGlosses} hitSlop={10} style={[styles.iconButton, showGlosses && styles.iconButtonActive]}>
-          <Ionicons name={showGlosses ? 'eye' : 'eye-off-outline'} size={18} color={showGlosses ? colors.primary : colors.textMuted} />
-        </Pressable>
-      </View>
 
-      <View style={styles.hintRow}>
-        <Ionicons name="hand-left-outline" size={13} color={colors.textMuted} />
-        <Text style={styles.hintText}>{t('tap_word_hint')}</Text>
-      </View>
+        <View style={styles.hintRow}>
+          <Ionicons name="hand-left-outline" size={13} color={colors.textMuted} />
+          <Text style={styles.hintText}>{t('tap_word_hint')}</Text>
+        </View>
 
-      {loading ? (
-        <Loading label={t('loading_preparing')} />
-      ) : (
-        <FlatList
-          data={verses}
-          keyExtractor={(item) => item.key}
-          contentContainerStyle={styles.verseList}
-          showsVerticalScrollIndicator={false}
-          initialNumToRender={8}
-          windowSize={7}
-          renderItem={({ item }) => (
-            <View style={styles.verseCard}>
-              <View style={styles.verseCardTop}>
-                <Text style={styles.verseRef}>{item.key}</Text>
-                <ArabicText style={styles.verseRefArabic}>
-                  {current ? `${current.name_arabic} ${item.ayah}` : ''}
-                </ArabicText>
-              </View>
-
-              <Text style={[styles.verseArabic, arabicFont]}>
-                {(wordsByVerse.get(item.key) ?? []).length > 0
-                  ? (wordsByVerse.get(item.key) ?? []).map((word, i, arr) => {
-                      // Türk mushafında iki satır tek kelime olabilir (ذُوالْفَضْلِ); bir kez yaz.
-                      const sharesPiece =
-                        script === 'abay' && i > 0 && word.dy_start != null && arr[i - 1].dy_start === word.dy_start;
-                      if (sharesPiece) return null;
-                      return (
-                        <Text
-                          key={word.id}
-                          onPress={() => openWord(word)}
-                          style={word.lemma_id && known.has(word.lemma_id) ? styles.wordKnown : undefined}
-                        >
-                          {word.surface}
-                          {i < arr.length - 1 ? ' ' : ''}
-                        </Text>
-                      );
-                    })
-                  : item.text_uthmani}
-              </Text>
-
-              {showGlosses ? (
-                <View style={styles.glossList}>
-                  {(wordsByVerse.get(item.key) ?? []).map((word) => (
-                    <Pressable key={word.id} onPress={() => openWord(word)} style={styles.glossRow}>
-                      <Text style={styles.glossText} numberOfLines={2}>
-                        {(lang === 'tr' ? word.gloss_tr : word.gloss_en) || (lang === 'tr' ? word.meaning_tr : word.meaning_en) || '—'}
-                      </Text>
-                      <Text style={[styles.glossArabic, arabicFont]}>{word.surface}</Text>
-                    </Pressable>
-                  ))}
+        {loading ? (
+          <Loading label={t('loading_preparing')} />
+        ) : (
+          <FlatList
+            data={verses}
+            keyExtractor={(item) => item.key}
+            contentContainerStyle={styles.verseList}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={8}
+            windowSize={7}
+            renderItem={({ item }) => (
+              <View style={styles.verseCard}>
+                <View style={styles.verseCardTop}>
+                  <Text style={styles.verseRef}>{item.key}</Text>
+                  <ArabicText style={styles.verseRefArabic}>
+                    {current ? `${current.name_arabic} ${item.ayah}` : ''}
+                  </ArabicText>
                 </View>
-              ) : null}
 
-              {item.meal_tr || item.meal_en ? (
-                <Text style={styles.meal}>
-                  {lang === 'tr' ? item.meal_tr ?? item.meal_en : item.meal_en ?? item.meal_tr}
+                <Text style={[styles.verseArabic, arabicFont]}>
+                  {(wordsByVerse.get(item.key) ?? []).length > 0
+                    ? (wordsByVerse.get(item.key) ?? []).map((word, i, arr) => {
+                        // Türk mushafında iki satır tek kelime olabilir (ذُوالْفَضْلِ); bir kez yaz.
+                        const sharesPiece =
+                          script === 'abay' && i > 0 && word.dy_start != null && arr[i - 1].dy_start === word.dy_start;
+                        if (sharesPiece) return null;
+                        return (
+                          <Text
+                            key={word.id}
+                            onPress={() => openWord(word)}
+                            style={word.lemma_id && known.has(word.lemma_id) ? styles.wordKnown : undefined}
+                          >
+                            {word.surface}
+                            {i < arr.length - 1 ? ' ' : ''}
+                          </Text>
+                        );
+                      })
+                    : item.text_uthmani}
                 </Text>
-              ) : (
-                <Text style={styles.mealMissing}>{t('translation_missing')}</Text>
-              )}
-            </View>
-          )}
-          ListFooterComponent={<Text style={styles.footer}>{t('credit_title')}: Tanzil · QAC · quran.com</Text>}
-        />
-      )}
 
-      <Modal visible={detail != null} transparent animationType="slide" onRequestClose={() => setDetail(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setDetail(null)}>
-          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-            {detail ? (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetContent}>
-                <View style={styles.sheetHandle} />
-                <View style={styles.sheetHeader}>
-                  <ArabicText style={styles.sheetArabic}>{detail.surface}</ArabicText>
-                  <Pressable onPress={() => setDetail(null)} hitSlop={10} style={styles.sheetClose}>
-                    <Ionicons name="close" size={18} color={colors.textMuted} />
-                  </Pressable>
-                </View>
-                {detail.translit ? <Text style={styles.sheetTranslit}>{detail.translit}</Text> : null}
-
-                <View style={styles.sheetSection}>
-                  <Text style={styles.sheetLabel}>{t('context_meaning')}</Text>
-                  <Text style={styles.sheetValue}>
-                    {(lang === 'tr' ? detail.gloss_tr : detail.gloss_en) || '—'}
-                  </Text>
-                </View>
-
-                <View style={styles.sheetSection}>
-                  <Text style={styles.sheetLabel}>{t('dictionary_meaning')}</Text>
-                  <Text style={styles.sheetValue}>
-                    {(lang === 'tr' ? detail.meaning_tr : detail.meaning_en) ||
-                      (lang === 'tr' ? detail.meaning_en : detail.meaning_tr) ||
-                      '—'}
-                  </Text>
-                </View>
-
-                <View style={styles.sheetMetaRow}>
-                  {detail.root ? <Pill label={`${t('root')}: ${isolateRtl(detail.root)}`} tone="gold" /> : null}
-                  {detail.occurrences ? (
-                    <Pill label={`${detail.occurrences} ${t('occurrences')}`} tone="green" />
-                  ) : null}
-                </View>
-
-                {detail.lemma_id ? (
-                  detail.is_function ? (
-                    <View style={styles.learnedRow}>
-                      <Ionicons name="git-branch-outline" size={16} color={colors.line} />
-                      <Text style={styles.learnedText}>{t('functions_learned_here')}</Text>
-                    </View>
-                  ) : learned.has(detail.lemma_id) ? (
-                    <>
-                      <View style={styles.learnedRow}>
-                        <Ionicons name="checkmark-done" size={16} color={colors.line} />
-                        <Text style={styles.learnedText}>{t('learned_in_cards')}</Text>
-                      </View>
-                      <Pressable onPress={handleUnlearn} style={styles.learnButton}>
-                        <Ionicons name="arrow-undo-outline" size={16} color={colors.line} />
-                        <Text style={styles.learnButtonText}>{t('unmark_learned')}</Text>
+                {showGlosses ? (
+                  <View style={styles.glossList}>
+                    {(wordsByVerse.get(item.key) ?? []).map((word) => (
+                      <Pressable key={word.id} onPress={() => openWord(word)} style={styles.glossRow}>
+                        <Text style={styles.glossText} numberOfLines={2}>
+                          {(lang === 'tr' ? word.gloss_tr : word.gloss_en) || (lang === 'tr' ? word.meaning_tr : word.meaning_en) || '—'}
+                        </Text>
+                        <Text style={[styles.glossArabic, arabicFont]}>{word.surface}</Text>
                       </Pressable>
-                    </>
-                  ) : (
-                    <>
-                      {known.has(detail.lemma_id) ? (
-                        <View style={styles.inCardsRow}>
-                          <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-                          <Text style={styles.inCardsText}>{t('in_cards')}</Text>
-                        </View>
-                      ) : (
-                        <Pressable onPress={handleAdd} style={styles.addButton}>
-                          <Ionicons name="add" size={18} color={colors.onPrimary} />
-                          <Text style={styles.addButtonText}>{t('add_to_cards')}</Text>
-                        </Pressable>
-                      )}
-                      <Pressable onPress={handleLearn} style={styles.learnButton}>
-                        <Ionicons name="checkmark-done-outline" size={16} color={colors.primary} />
-                        <Text style={styles.learnButtonText}>{t('mark_learned')}</Text>
-                      </Pressable>
-                    </>
-                  )
+                    ))}
+                  </View>
                 ) : null}
 
-                <Text style={styles.sheetRef}>{detail.verse_key}</Text>
-              </ScrollView>
-            ) : (
-              <ActivityIndicator />
+                {item.meal_tr || item.meal_en ? (
+                  <Text style={styles.meal}>
+                    {lang === 'tr' ? item.meal_tr ?? item.meal_en : item.meal_en ?? item.meal_tr}
+                  </Text>
+                ) : (
+                  <Text style={styles.mealMissing}>{t('translation_missing')}</Text>
+                )}
+              </View>
             )}
+            ListFooterComponent={<Text style={styles.footer}>{t('credit_title')}: Tanzil · QAC · quran.com</Text>}
+          />
+        )}
+
+        <Modal visible={detail != null} transparent animationType="slide" onRequestClose={() => setDetail(null)}>
+          <Pressable style={styles.backdrop} onPress={() => setDetail(null)}>
+            <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+              {detail ? (
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.sheetContent, { paddingBottom: spacing.xxl + insets.bottom }]}>
+                  <View style={styles.sheetHandle} />
+                  <View style={styles.sheetHeader}>
+                    <ArabicText style={styles.sheetArabic}>{detail.surface}</ArabicText>
+                    <Pressable onPress={() => setDetail(null)} hitSlop={10} style={styles.sheetClose}>
+                      <Ionicons name="close" size={18} color={colors.textMuted} />
+                    </Pressable>
+                  </View>
+                  {detail.translit ? <Text style={styles.sheetTranslit}>{detail.translit}</Text> : null}
+
+                  <View style={styles.sheetSection}>
+                    <Text style={styles.sheetLabel}>{t('context_meaning')}</Text>
+                    <Text style={styles.sheetValue}>
+                      {(lang === 'tr' ? detail.gloss_tr : detail.gloss_en) || '—'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.sheetSection}>
+                    <Text style={styles.sheetLabel}>{t('dictionary_meaning')}</Text>
+                    <Text style={styles.sheetValue}>
+                      {(lang === 'tr' ? detail.meaning_tr : detail.meaning_en) ||
+                        (lang === 'tr' ? detail.meaning_en : detail.meaning_tr) ||
+                        '—'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.sheetMetaRow}>
+                    {detail.root ? <Pill label={`${t('root')}: ${isolateRtl(detail.root)}`} tone="gold" /> : null}
+                    {detail.occurrences ? (
+                      <Pill label={`${detail.occurrences} ${t('occurrences')}`} tone="green" />
+                    ) : null}
+                  </View>
+
+                  {detail.lemma_id ? (
+                    detail.is_function ? (
+                      <View style={styles.learnedRow}>
+                        <Ionicons name="git-branch-outline" size={16} color={colors.line} />
+                        <Text style={styles.learnedText}>{t('functions_learned_here')}</Text>
+                      </View>
+                    ) : learned.has(detail.lemma_id) ? (
+                      <>
+                        <View style={styles.learnedRow}>
+                          <Ionicons name="checkmark-done" size={16} color={colors.line} />
+                          <Text style={styles.learnedText}>{t('learned_in_cards')}</Text>
+                        </View>
+                        <Pressable onPress={handleUnlearn} style={styles.learnButton}>
+                          <Ionicons name="arrow-undo-outline" size={16} color={colors.line} />
+                          <Text style={styles.learnButtonText}>{t('unmark_learned')}</Text>
+                        </Pressable>
+                      </>
+                    ) : (
+                      <>
+                        {known.has(detail.lemma_id) ? (
+                          <View style={styles.inCardsRow}>
+                            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+                            <Text style={styles.inCardsText}>{t('in_cards')}</Text>
+                          </View>
+                        ) : (
+                          <Pressable onPress={handleAdd} style={styles.addButton}>
+                            <Ionicons name="add" size={18} color={colors.onPrimary} />
+                            <Text style={styles.addButtonText}>{t('add_to_cards')}</Text>
+                          </Pressable>
+                        )}
+                        <Pressable onPress={handleLearn} style={styles.learnButton}>
+                          <Ionicons name="checkmark-done-outline" size={16} color={colors.primary} />
+                          <Text style={styles.learnButtonText}>{t('mark_learned')}</Text>
+                        </Pressable>
+                      </>
+                    )
+                  ) : null}
+
+                  <Text style={styles.sheetRef}>{detail.verse_key}</Text>
+                </ScrollView>
+              ) : (
+                <ActivityIndicator />
+              )}
+            </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
-    </View>
+        </Modal>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
     screen: {
       flex: 1,
       backgroundColor: colors.bg,
