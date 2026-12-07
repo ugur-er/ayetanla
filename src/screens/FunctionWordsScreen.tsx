@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { FunctionFamilies } from '../components/FunctionFamily';
+import { HighlightedMeal } from '../components/HighlightedMeal';
 import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, Button, Card, Loading, Pill, ProgressBar } from '../components/ui';
 import {
@@ -275,7 +276,14 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
               question.text
             )}
           </ArabicText>
-          {question.meal ? <Text style={styles.meal}>{question.meal}</Text> : null}
+          {question.meal ? (
+            // Karşılık, cevaptan önce kalın gösterilirse cevabı ele verir.
+            <HighlightedMeal
+              style={styles.meal}
+              meal={question.meal}
+              span={answered ? question.mealHighlight : null}
+            />
+          ) : null}
         </Card>
 
         <View style={styles.targetRow}>

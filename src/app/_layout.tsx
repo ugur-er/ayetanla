@@ -617,7 +617,9 @@ function AppNavigator() {
     <NavigationThemeProvider value={navigationTheme}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="cards" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="deck" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="words" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="context" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="roots" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="functions" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="familiar" options={{ animation: 'slide_from_right' }} />

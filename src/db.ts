@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Lang } from './i18n';
+import { mealWithHighlight, type MealSpan } from './meal-highlight';
 import { restorePendingUserData } from './content-update';
 import {
   computeStreak,
@@ -190,6 +191,9 @@ export interface ExampleVerse {
   text_uthmani: string;
   meal_tr: string | null;
   meal_en: string | null;
+  hl_tr: string | null;
+  hl_en: string | null;
+  dy_start: number | null;
 }
 
 export interface QuizQuestion {
@@ -208,7 +212,7 @@ export interface ContextQuestion {
   mealEn: string | null;
   /** Gösterilecek meal (arayüz diline göre) ve içinde kalın yazılacak karşılık */
   meal: string | null;
-  mealHighlight: { start: number; end: number } | null;
+  mealHighlight: MealSpan | null;
   position: number;
   answer: string;
   options: string[];
@@ -602,7 +606,7 @@ async function getDayProgress(
        (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
          WHERE ${ACTIVE_CARD_SQL} AND c.state <> 0 AND c.due <= ? AND c.last_review >= ?) AS learningDue,
        (SELECT COUNT(*) FROM user_cards c JOIN lemmas l ON l.id = c.lemma_id
-         WHERE ${ACTIVE_CARD_SQL} AND c.state = 0${skip}) AS pendingNew,
+         WHERE ${ACTIVE_CARD_SQL} AND c.state = 0) AS pendingNew,
        (SELECT COUNT(*) FROM lemmas l LEFT JOIN user_cards c ON c.lemma_id = l.id
          WHERE l.rank <= ? AND l.is_function = 0 AND c.lemma_id IS NULL${skip}
            AND NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)) AS freshNew`,
@@ -650,8 +654,9 @@ const SESSION_COLUMNS = `l.id, l.rank, l.arabic, l.translit, l.root, l.category,
 
 /**
  * Yeni kelime kartları çeker: önce destede bekleyen hiç çalışılmamış kartlar
- * (okuma ekranından eklenenler, yarım kalan oturumlar), sonra kademeden
- * sıradaki kelimeler. Bekleyen kartlar yeniden kullanıldığı için oturum her
+ * (okuma ekranından ya da kelime listesinden eklenenler, yarım kalan
+ * oturumlar), sonra kademeden sıradaki kelimeler. Türkçeden tanıdık kelimeler
+ * yalnızca kademeden çekilirken atlanır; kullanıcı kendisi eklediyse çalışılır. Bekleyen kartlar yeniden kullanıldığı için oturum her
  * açıldığında desteye yeni kart eklenmez.
  */
 export async function drawNewItems(
@@ -670,7 +675,7 @@ export async function drawNewItems(
     `SELECT ${SESSION_COLUMNS}
        FROM user_cards c
        JOIN lemmas l ON l.id = c.lemma_id
-      WHERE c.state = 0 AND ${ACTIVE_CARD_SQL}${skip} ${exclude}
+      WHERE c.state = 0 AND ${ACTIVE_CARD_SQL} ${exclude}
       ORDER BY c.created_at ASC, l.rank ASC
       LIMIT ?`,
     ...excludeIds,
@@ -801,6 +806,38 @@ export async function resetProgress(db: SQLiteDatabase): Promise<void> {
 export async function getKnownLemmaIds(db: SQLiteDatabase): Promise<Set<string>> {
   const rows = await db.getAllAsync<{ lemma_id: string }>('SELECT lemma_id FROM user_cards');
   return new Set(rows.map((r) => r.lemma_id));
+}
+
+export interface StageWord {
+  id: string;
+  rank: number;
+  arabic: string;
+  translit: string | null;
+  root: string | null;
+  category: string;
+  meaning_tr: string | null;
+  meaning_en: string | null;
+  occurrences: number;
+  is_function: number;
+  in_cards: number;
+  learned: number;
+}
+
+/**
+ * Seçili kademedeki tüm kelimeler (sıklık sırasıyla) ve kullanıcının
+ * destesindeki durumları: kartlarında mı, öğrenildi mi.
+ */
+export async function getStageWords(db: SQLiteDatabase, stage: number): Promise<StageWord[]> {
+  return db.getAllAsync<StageWord>(
+    `SELECT l.id, l.rank, l.arabic, l.translit, l.root, l.category, l.meaning_tr, l.meaning_en,
+            l.occurrences, l.is_function,
+            EXISTS (SELECT 1 FROM user_cards c WHERE c.lemma_id = l.id) AS in_cards,
+            EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id) AS learned
+       FROM lemmas l
+      WHERE l.rank <= ?
+      ORDER BY l.rank ASC`,
+    stage,
+  );
 }
 
 export interface CardRow {
@@ -1325,7 +1362,8 @@ export async function getWordsOfSurah(db: SQLiteDatabase, surah: number): Promis
 
 export async function getExampleVerse(db: SQLiteDatabase, lemmaId: string): Promise<ExampleVerse | null> {
   return db.getFirstAsync<ExampleVerse>(
-    `SELECT w.verse_key, w.position, w.surface, v.text_uthmani, v.meal_tr, v.meal_en
+    `SELECT w.verse_key, w.position, w.surface, w.dy_start, w.hl_tr, w.hl_en,
+            v.text_uthmani, v.meal_tr, v.meal_en
        FROM words w JOIN verses v ON v.key = w.verse_key
       WHERE w.lemma_id = ?
       ORDER BY w.surah ASC, w.ayah ASC, w.position ASC
@@ -1451,6 +1489,8 @@ interface ContextRow extends LemmaRow {
   meal_en: string | null;
   gloss_tr: string | null;
   gloss_en: string | null;
+  hl_tr: string | null;
+  hl_en: string | null;
 }
 
 /**
@@ -1472,7 +1512,8 @@ export async function buildContextQuestions(
                          w.position AS position, w.surface AS surface, w.dy_start AS dy_start,
                          (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
                          v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en,
-                         w.gloss_tr AS gloss_tr, w.gloss_en AS gloss_en`;
+                         w.gloss_tr AS gloss_tr, w.gloss_en AS gloss_en,
+                         w.hl_tr AS hl_tr, w.hl_en AS hl_en`;
   const from = `FROM lemmas l
                   JOIN words w ON w.lemma_id = l.id
                   JOIN verses v ON v.key = w.verse_key
@@ -1542,17 +1583,7 @@ export async function buildContextQuestions(
 
     used.add(row.id);
     usedVerses.add(row.verse_key);
-    const meal = lang === 'tr' ? row.meal_tr || row.meal_en : row.meal_en || row.meal_tr;
-    const mealLang: Lang = meal && meal === row.meal_tr ? 'tr' : 'en';
-    const ratio = (row.position - 1) / Math.max(1, row.word_count - 1);
-    const mealHighlight = meal
-      ? findMealHighlight(
-          meal,
-          mealLang === 'tr' ? [row.gloss_tr, row.meaning_tr] : [row.gloss_en, row.meaning_en],
-          ratio,
-          mealLang,
-        )
-      : null;
+    const { meal, highlight: mealHighlight } = mealWithHighlight(row, lang);
     questions.push({
       lemma: row,
       verseKey: row.verse_key,
@@ -1583,7 +1614,7 @@ export async function buildContextQuestions(
  * önceden hesaplanmıştır. İki Diyanet kelimesine yayılan nadir parçalar
  * (يَٓا اَيُّهَا) boşluk sorusu olmaz.
  */
-function clozePosition(row: { position: number; dy_start?: number | null; surface?: string | null }): number | null {
+export function clozePosition(row: { position: number; dy_start?: number | null; surface?: string | null }): number | null {
   if (activeScript !== 'abay') return row.position;
   if (!row.dy_start || (row.surface ?? '').includes(' ')) return null;
   return row.dy_start;
@@ -1651,84 +1682,6 @@ function lowerForMatch(value: string, lang: Lang): string {
 
 function isMealWordChar(ch: string): boolean {
   return /[0-9A-Za-zÇĞİÖŞÜçğıöşüÀ-ÖØ-öø-ÿĀ-ž'’]/.test(ch);
-}
-
-/** Vurgulamada yok sayılan dil bilgisi kelimeleri (anlam taşıyan "sonra", "her" vb. hariç). */
-const HIGHLIGHT_STOPWORDS = new Set([
-  've', 'ki', 'da', 'de', 'bir', 'bu', 'şu', 'su', 'o', 'ile', 'ya', 'mi', 'mı', 'mu', 'mü',
-  // "iyilik eden", "sahip olan" gibi anlamlarda tek başına ayırt edici olmayan fiiller
-  'eden', 'edenler', 'olan', 'olanlar',
-  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'that', 'this',
-  'he', 'she', 'it', 'they', 'we', 'you', 'is', 'are', 'was', 'were', 'be', 'by', 'as',
-  'at', 'from', 'their', 'his', 'her', 'its', 'our', 'your', 'my', 'him', 'them', 'us',
-]);
-
-function highlightKey(word: string, lang: Lang): string {
-  return lowerForMatch(word, lang)
-    .replace(/â/g, 'a')
-    .replace(/î/g, 'i')
-    .replace(/û/g, 'u')
-    .replace(/['’]/g, '');
-}
-
-function commonPrefix(a: string, b: string): number {
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
-  return i;
-}
-
-/**
- * Arapça kelimenin meal içindeki karşılığını bulur (Bağlam turunda kalın
- * gösterilir). İpuçları önem sırasıyla verilir: önce o ayetteki kelimenin
- * kelime-kelime karşılığı, sonra lemma anlamı. Türkçe eklerine izin vermek
- * için ortak kök (en az 4 harf; 3 harfli kelimelerde kelimenin tamamı) aranır.
- * Kelime mealde birkaç kez geçiyorsa Arapça kelimenin ayetteki konumuna
- * (ratio) en yakın olanı seçilir. Makul eşleşme yoksa null döner.
- */
-export function findMealHighlight(
-  meal: string,
-  cues: (string | null | undefined)[],
-  ratio: number,
-  lang: Lang,
-): { start: number; end: number } | null {
-  const tokens = [...meal.matchAll(/[\p{L}'’]+/gu)].map((m) => ({
-    start: m.index ?? 0,
-    end: (m.index ?? 0) + m[0].length,
-    key: highlightKey(m[0], lang),
-  }));
-  let best: { start: number; end: number; score: [number, number, number] } | null = null;
-  cues.forEach((cue, cueIndex) => {
-    const cleaned = (cue ?? '').replace(/\([^)]*\)/g, ' ');
-    for (const raw of cleaned.split(/[^\p{L}'’]+/u)) {
-      let word = highlightKey(raw, lang);
-      if (!word || HIGHLIGHT_STOPWORDS.has(word)) continue;
-      if (lang === 'tr' && word.length > 5) word = word.replace(/m[ae]k$/, '');
-      if (word.length < 3) continue;
-      for (const token of tokens) {
-        if (HIGHLIGHT_STOPWORDS.has(token.key)) continue;
-        const cp = commonPrefix(token.key, word);
-        const ok = cp >= 4 || (word.length === 3 && cp === 3);
-        if (!ok) continue;
-        const position = token.start / Math.max(1, meal.length);
-        const score: [number, number, number] = [
-          cues.length - cueIndex,
-          Math.min(cp, 8),
-          -Math.abs(position - ratio),
-        ];
-        if (
-          !best ||
-          score[0] > best.score[0] ||
-          (score[0] === best.score[0] &&
-            (score[1] > best.score[1] || (score[1] === best.score[1] && score[2] > best.score[2])))
-        ) {
-          best = { start: token.start, end: token.end, score };
-        }
-      }
-    }
-  });
-  if (!best) return null;
-  const found: { start: number; end: number } = best;
-  return { start: found.start, end: found.end };
 }
 
 /**
@@ -1913,7 +1866,10 @@ export interface RootVerse {
   surah: number;
   ayah: number;
   text: string;
+  /** Kelimenin âyet metnindeki sırası (kalın gösterim için); bulunamazsa null. */
+  position: number | null;
   meal: string;
+  mealHighlight: MealSpan | null;
 }
 
 export interface RootQuestion {
@@ -2066,8 +2022,15 @@ async function rootVerse(
     meal_tr: string | null;
     meal_en: string | null;
     word_count: number;
+    position: number;
+    surface: string;
+    dy_start: number | null;
+    hl_tr: string | null;
+    hl_en: string | null;
   }>(
     `SELECT w.verse_key AS verse_key, w.surah AS surah, w.ayah AS ayah,
+            w.position AS position, w.surface AS surface, w.dy_start AS dy_start,
+            w.hl_tr AS hl_tr, w.hl_en AS hl_en,
             v.text_uthmani AS text_uthmani, v.meal_tr AS meal_tr, v.meal_en AS meal_en,
             (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count
        FROM words w
@@ -2078,14 +2041,21 @@ async function rootVerse(
   );
   for (const row of rows) {
     if (row.word_count < 4 || row.word_count > 22) continue;
-    const meal = ((lang === 'tr' ? row.meal_tr : row.meal_en) || '').trim();
+    const { meal, highlight } = mealWithHighlight(
+      lang === 'tr' ? { ...row, meal_en: null } : { ...row, meal_tr: null },
+      lang,
+    );
     if (!meal) continue;
+    const position = clozePosition(row);
+    const found = position == null ? null : clozeSplit(row.text_uthmani, position, clozeWordCount(row));
     return {
       key: row.verse_key,
       surah: row.surah,
       ayah: row.ayah,
       text: row.text_uthmani,
+      position: found ? position : null,
       meal,
+      mealHighlight: highlight,
     };
   }
   return null;
@@ -2281,6 +2251,8 @@ export interface FunctionQuestion {
   ayah: number;
   text: string;
   meal: string;
+  /** Mealde edatın/zamirin karşılığı (cevaptan sonra kalın gösterilir). */
+  mealHighlight: MealSpan | null;
   position: number;
   surface: string;
   answer: string;
@@ -2304,6 +2276,8 @@ interface FunctionCandidate extends LemmaRow {
   word_count: number;
   /** Diyanet âyet metnindeki kelime sırası (Abay yazısında boşluk için). */
   dy_start?: number | null;
+  hl_tr: string | null;
+  hl_en: string | null;
   mastered: number;
 }
 
@@ -2373,7 +2347,7 @@ export async function buildFunctionQuestions(
               s.meaning AS sense_meaning, s.verse_key AS verse_key, s.position AS position,
               v.surah AS w_surah, v.ayah AS w_ayah, v.text_uthmani AS text_uthmani,
               v.meal_tr AS meal_tr, v.meal_en AS meal_en,
-              w.surface AS surface, w.dy_start AS dy_start,
+              w.surface AS surface, w.dy_start AS dy_start, w.hl_tr AS hl_tr, w.hl_en AS hl_en,
               (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
               COALESCE(uf.mastered, 0) AS mastered
          FROM function_senses s
@@ -2449,9 +2423,8 @@ export async function buildFunctionQuestions(
     }
     if (distractors.length < 2) continue;
 
-    const meal = (lang === 'tr' ? row.meal_tr : row.meal_en) ||
-      (lang === 'tr' ? row.meal_en : row.meal_tr) ||
-      '';
+    const { meal: shownMeal, highlight: mealHighlight } = mealWithHighlight(row, lang);
+    const meal = shownMeal ?? '';
 
     perLemma.set(row.id, (perLemma.get(row.id) ?? 0) + 1);
     seenAnswers.add(answerKey);
@@ -2489,6 +2462,7 @@ export async function buildFunctionQuestions(
       ayah: row.w_ayah,
       text: row.text_uthmani,
       meal,
+      mealHighlight,
       position: blankAt ?? row.position,
       surface: split.word,
       answer: correct.label,

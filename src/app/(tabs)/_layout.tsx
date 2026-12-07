@@ -50,11 +50,11 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="context"
+        name="cards"
         options={{
-          title: t('tab_context'),
+          title: t('tab_cards'),
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'reader' : 'reader-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
+            <Ionicons name={focused ? 'albums' : 'albums-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
           ),
         }}
       />

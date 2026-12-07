@@ -5,4 +5,4 @@
  * açılışta eski kopyayı silip yeni paketlenmiş veritabanını kopyalar.
  * (`pipeline/05_optimize_app_db.py` aynı değeri `meta.content_version` olarak yazar.)
  */
-export const CONTENT_VERSION = '1.4.0';
+export const CONTENT_VERSION = '1.5.0';

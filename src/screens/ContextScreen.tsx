@@ -17,6 +17,8 @@ import {
 
 type Props = {
   settings: Settings;
+  /** Giriş ekranındaki geri düğmesi (Bugün ekranına döner). */
+  onClose?: () => void;
   /** Pekiştirme turu olarak açıldıysa özet ekranında çağrılır. */
   onRoundComplete?: () => void;
 };
@@ -88,7 +90,7 @@ function toReverseItem(question: ReverseContextQuestion): SessionItem {
   };
 }
 
-export function ContextScreen({ settings, onRoundComplete }: Props) {
+export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
   const styles = useStyles();
   const colors = useColors();
   const db = useSQLiteContext();
@@ -156,6 +158,11 @@ export function ContextScreen({ settings, onRoundComplete }: Props) {
   if (phase === 'intro') {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.introContent}>
+        {onClose ? (
+          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel={t('back')} style={styles.backButton}>
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
+          </Pressable>
+        ) : null}
         <View style={styles.introHead}>
           <View style={styles.introIcon}>
             <Ionicons name="reader-outline" size={30} color={colors.primary} />
@@ -687,9 +694,10 @@ const useStyles = makeStyles((colors) =>
       color: colors.accent,
       fontFamily: fonts.bold,
     },
+    // Arapça vurguda yazı tipi değişmez (Abay hattı korunur); yalnızca kalınlık.
     verseAnswer: {
       color: colors.primary,
-      fontFamily: fonts.bold,
+      fontWeight: '700',
     },
     mealHighlight: {
       fontFamily: fonts.bold,

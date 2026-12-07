@@ -323,7 +323,7 @@ export function QuizScreen({ settings, questMode = false, onRoundComplete }: Pro
             {savedCount != null && savedCount > 0 ? (
               <Button
                 label={t('quiz_go_missed')}
-                onPress={() => router.push({ pathname: '/cards', params: { tab: 'missed' } })}
+                onPress={() => router.push({ pathname: '/deck', params: { tab: 'missed' } })}
                 icon="alert-circle-outline"
                 style={styles.startButton}
               />

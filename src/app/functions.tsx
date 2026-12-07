@@ -19,7 +19,7 @@ export default function FunctionsRoute() {
   }, [router]);
 
   const openLearned = useCallback(() => {
-    router.push({ pathname: '/cards', params: { tab: 'functions' } });
+    router.push({ pathname: '/deck', params: { tab: 'functions' } });
   }, [router]);
 
   return (

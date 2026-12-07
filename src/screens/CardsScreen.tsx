@@ -23,13 +23,16 @@ import {
   type MissedRow,
 } from '../db';
 import { categoryLabel } from '../labels';
+import { useAppSettings } from '../context/settings';
+import { stageLabelKey } from '../stages';
 
 type Tone = 'neutral' | 'green' | 'gold';
 type Tab = 'cards' | 'learned' | 'missed' | 'functions';
 type DeckRow = CardRow | LearnedRow | MissedRow;
 
-export function CardsScreen() {
+export function CardsScreen({ asTab = false }: { asTab?: boolean } = {}) {
   const styles = useStyles();
+  const { settings } = useAppSettings();
   const colors = useColors();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -171,15 +174,15 @@ export function CardsScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Pressable onPress={handleBack} hitSlop={10} style={styles.iconButton}>
-          <Ionicons name="chevron-back" size={20} color={colors.text} />
-        </Pressable>
+        {asTab ? null : (
+          <Pressable onPress={handleBack} hitSlop={10} style={styles.iconButton}>
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
+          </Pressable>
+        )}
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{activeTitle}</Text>
           <Text style={styles.subtitle}>
-            {lang === 'en' && active.length === 1
-              ? '1 word'
-              : `${active.length} ${t('words').toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US')}`}
+            {lang === 'en' && active.length === 1 ? '1 word' : t('n_words', { n: active.length })}
           </Text>
         </View>
       </View>
@@ -223,6 +226,24 @@ export function CardsScreen() {
           </Text>
         </Pressable>
       </View>
+      )}
+
+      {functionsMode ? null : (
+        <Pressable
+          onPress={() => router.push('/words')}
+          style={({ pressed }) => [styles.wordsEntry, pressed && styles.pressed]}
+        >
+          <View style={styles.wordsEntryIcon}>
+            <Ionicons name="list-outline" size={18} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.wordsEntryTitle}>{t('words_title')}</Text>
+            <Text style={styles.wordsEntryNote}>
+              {t('words_entry_note', { stage: t(stageLabelKey(settings.stage)) })}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+        </Pressable>
       )}
 
       <View style={styles.searchBox}>
@@ -403,6 +424,37 @@ function meaningOf(card: DeckRow, lang: 'tr' | 'en'): string {
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
+    wordsEntry: {
+      marginHorizontal: spacing.lg,
+      marginTop: spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      padding: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    wordsEntryIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.primarySoft,
+    },
+    wordsEntryTitle: {
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    wordsEntryNote: {
+      marginTop: 2,
+      fontSize: 12,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
     screen: {
       flex: 1,
       backgroundColor: colors.bg,

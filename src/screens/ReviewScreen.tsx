@@ -7,8 +7,12 @@ import { useI18n } from '../i18n';
 import { fonts, makeStyles, radius, spacing, useColors, type Palette } from '../theme';
 import { ArabicText, Pill, ProgressBar, isolateRtl } from '../components/ui';
 import { useArabicFont } from '../arabic-script';
+import { HighlightedMeal } from '../components/HighlightedMeal';
+import { mealWithHighlight } from '../meal-highlight';
 import {
   applyGrade,
+  clozePosition,
+  clozeSplit,
   drawNewItems,
   getExampleVerse,
   markLearned,
@@ -40,6 +44,19 @@ function splitVerse(text: string, surface: string): [string, string, string] | n
   const idx = text.indexOf(word);
   if (idx < 0) return null;
   return [text.slice(0, idx), word, text.slice(idx + word.length)];
+}
+
+/**
+ * Örnek âyette kelimenin kendisi: önce kelimenin âyetteki sırasıyla (aynı
+ * kelime âyette iki kez geçse de doğru olanı), olmazsa metinde arayarak.
+ */
+function exampleParts(example: ExampleVerse): [string, string, string] | null {
+  const position = clozePosition(example);
+  const split = position == null ? null : clozeSplit(example.text_uthmani, position);
+  if (split && split.word === example.surface.trim()) {
+    return [split.before ? `${split.before} ` : '', split.word, split.after ? ` ${split.after}` : ''];
+  }
+  return splitVerse(example.text_uthmani, example.surface);
 }
 
 /**
@@ -93,7 +110,8 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
 
   const meaning = item ? (lang === 'tr' ? item.lemma.meaning_tr : item.lemma.meaning_en) : null;
   const fallbackMeaning = item ? (lang === 'tr' ? item.lemma.meaning_en : item.lemma.meaning_tr) : null;
-  const verseParts = example ? splitVerse(example.text_uthmani, example.surface) : null;
+  const verseParts = example ? exampleParts(example) : null;
+  const exampleMeal = example ? mealWithHighlight(example, lang) : null;
 
   const goTo = (next: number, nextGraded?: boolean) => {
     const target = sessionItems[next];
@@ -296,9 +314,11 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
                       example.text_uthmani
                     )}
                   </Text>
-                  <Text style={styles.exampleMeal}>
-                    {(lang === 'tr' ? example.meal_tr : example.meal_en) || example.meal_tr || example.meal_en || ''}
-                  </Text>
+                  <HighlightedMeal
+                    style={styles.exampleMeal}
+                    meal={exampleMeal?.meal ?? ''}
+                    span={exampleMeal?.highlight ?? null}
+                  />
                   <Text style={styles.exampleRef}>
                     {example.verse_key.replace(':', ' : ')}
                   </Text>

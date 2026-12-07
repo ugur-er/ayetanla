@@ -46,7 +46,7 @@ export default function TodayRoute() {
             : '/read',
         )
       }
-      onOpenCards={() => router.push('/cards')}
+      onOpenCards={() => router.navigate('/cards')}
       onOpenFamiliar={() => router.push('/familiar')}
       onOpenContext={() =>
         router.push({ pathname: '/context', params: { quest: '0', nonce: String(Date.now()) } })

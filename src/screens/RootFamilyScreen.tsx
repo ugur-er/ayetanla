@@ -6,8 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, Button, Card, Loading, ProgressBar, isolateRtl } from '../components/ui';
+import { HighlightedMeal } from '../components/HighlightedMeal';
 import {
   buildRootQuestions,
+  clozeSplit,
   type RootFamilyMember,
   type RootQuestion,
   type Settings,
@@ -283,6 +285,8 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
   const isCorrect = selected === question.answer;
   const meaning = lemmaMeaning(question, lang);
   const segments = rootSegments(question.lemma.arabic, question.root);
+  const verseSplit =
+    question.verse?.position != null ? clozeSplit(question.verse.text, question.verse.position) : null;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -408,8 +412,22 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
             {question.verse ? (
               <View style={styles.verseBlock}>
                 <Text style={styles.familyLabel}>{t('roots_verse_label')}</Text>
-                <ArabicText style={styles.verseText}>{question.verse.text}</ArabicText>
-                <Text style={styles.verseMeal}>{question.verse.meal}</Text>
+                <ArabicText style={styles.verseText}>
+                  {verseSplit ? (
+                    <>
+                      {verseSplit.before ? `${verseSplit.before} ` : ''}
+                      <Text style={styles.verseWord}>{verseSplit.word}</Text>
+                      {verseSplit.after ? ` ${verseSplit.after}` : ''}
+                    </>
+                  ) : (
+                    question.verse.text
+                  )}
+                </ArabicText>
+                <HighlightedMeal
+                  style={styles.verseMeal}
+                  meal={question.verse.meal}
+                  span={question.verse.mealHighlight}
+                />
               </View>
             ) : null}
 
@@ -744,7 +762,7 @@ const useStyles = makeStyles((colors) =>
     },
     rootLetter: {
       color: colors.accent,
-      fontFamily: fonts.bold,
+      fontWeight: '700',
     },
     answerMeaning: {
       flex: 1,
@@ -773,6 +791,11 @@ const useStyles = makeStyles((colors) =>
       lineHeight: 40,
       color: colors.text,
       textAlign: 'right',
+    },
+    // Arapça vurguda yazı tipi değişmez (Abay hattı korunur); yalnızca kalınlık.
+    verseWord: {
+      color: colors.primary,
+      fontWeight: '700',
     },
     verseMeal: {
       fontSize: 13,
