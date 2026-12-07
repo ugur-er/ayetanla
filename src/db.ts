@@ -2278,6 +2278,8 @@ interface FunctionCandidate extends LemmaRow {
   dy_start?: number | null;
   hl_tr: string | null;
   hl_en: string | null;
+  /** Kelime satırının lemması; önek edatlarda gövdenin lemmasıdır. */
+  w_lemma: string | null;
   mastered: number;
 }
 
@@ -2348,6 +2350,7 @@ export async function buildFunctionQuestions(
               v.surah AS w_surah, v.ayah AS w_ayah, v.text_uthmani AS text_uthmani,
               v.meal_tr AS meal_tr, v.meal_en AS meal_en,
               w.surface AS surface, w.dy_start AS dy_start, w.hl_tr AS hl_tr, w.hl_en AS hl_en,
+              w.lemma_id AS w_lemma,
               (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
               COALESCE(uf.mastered, 0) AS mastered
          FROM function_senses s
@@ -2423,7 +2426,10 @@ export async function buildFunctionQuestions(
     }
     if (distractors.length < 2) continue;
 
-    const { meal: shownMeal, highlight: mealHighlight } = mealWithHighlight(row, lang);
+    // Önek edatlarda (وَ، لِ، بِ…) kelimenin meal vurgusu gövdeye aittir
+    // (ör. وَنَذْكُرَكَ → "analım"); edatın kendisini göstermediği için kullanılmaz.
+    const { meal: shownMeal, highlight } = mealWithHighlight(row, lang);
+    const mealHighlight = row.w_lemma === row.id ? highlight : null;
     const meal = shownMeal ?? '';
 
     perLemma.set(row.id, (perLemma.get(row.id) ?? 0) + 1);

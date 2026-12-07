@@ -402,7 +402,7 @@ export function TodayScreen({ settings, onStartReview, onStartBonus, onStartExtr
           <Text style={styles.cardsMeta}>
             {lang === 'en' && (stats?.introduced ?? 0) === 1
               ? '1 word'
-              : `${stats?.introduced ?? 0} ${t('words').toLocaleLowerCase(lang === 'tr' ? 'tr-TR' : 'en-US')}`}
+              : t('n_words', { n: stats?.introduced ?? 0 })}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />

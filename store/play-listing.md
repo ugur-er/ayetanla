@@ -105,6 +105,8 @@ Simge ve öne çıkan grafik `AYETANLA_STORE_DIR=store swift scripts/render-icon
 - **Veri güvenliği:**
   - Uygulama, gerekli kullanıcı veri türlerinden herhangi birini topluyor veya paylaşıyor mu? **Hayır.**
   - (Bu cevapla form biter; "veri toplanmıyor" etiketi gösterilir.)
+  - Android'in kendi otomatik yedeklemesi (`allowBackup`) Google'ın tanımına göre "toplama" sayılmaz; gizlilik sayfasında ayrıca açıklandı.
+- **İzinler:** Derlemede yalnızca İnternet izni kalır; Expo'nun varsayılan olarak eklediği diğer üstte gösterme, dosya okuma/yazma ve titreşim izinleri `app.json` > `android.blockedPermissions` ile kaldırıldı.
 - **Haber uygulaması / Sağlık / Finans / Devlet uygulaması:** Hayır.
 
 ## Yayın akışı
