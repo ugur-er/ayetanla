@@ -51,6 +51,8 @@ interface SessionItem {
   meal: string | null;
   /** Arapça modda mealde kalın gösterilecek karşılık */
   mealHighlight: { start: number; end: number } | null;
+  /** Arapça modda mealde kalın karşılık yoksa gösterilen ipucu */
+  hint: string | null;
   mealBefore: string | null;
   mealAfter: string | null;
 }
@@ -77,6 +79,7 @@ function toArabicItem(question: ContextQuestion, lang: 'tr' | 'en'): SessionItem
       question.meal ??
       (lang === 'tr' ? question.mealTr || question.mealEn : question.mealEn || question.mealTr),
     mealHighlight: question.mealHighlight,
+    hint: question.hint,
     mealBefore: null,
     mealAfter: null,
   };
@@ -96,6 +99,7 @@ function toReverseItem(question: ReverseContextQuestion): SessionItem {
     options: question.options,
     meal: question.meal,
     mealHighlight: null,
+    hint: null,
     mealBefore: question.mealBefore,
     mealAfter: question.mealAfter,
   };
@@ -383,6 +387,14 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
             ) : (
               <Text style={styles.mealMuted}>{t('translation_missing')}</Text>
             )}
+            {item.hint ? (
+              <View style={styles.hintRow}>
+                <Ionicons name="bulb-outline" size={14} color={colors.primary} />
+                <Text style={styles.hintText}>
+                  {t('context_hint')}: <Text style={styles.hintWord}>{item.hint}</Text>
+                </Text>
+              </View>
+            ) : null}
           </>
         )}
       </Card>
@@ -719,6 +731,22 @@ const useStyles = makeStyles((colors) =>
     verseAnswer: {
       color: colors.primary,
       fontWeight: '700',
+    },
+    hintRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      marginTop: spacing.sm,
+    },
+    hintText: {
+      flex: 1,
+      fontSize: 13,
+      fontFamily: fonts.regular,
+      color: colors.textMuted,
+    },
+    hintWord: {
+      fontFamily: fonts.bold,
+      color: colors.text,
     },
     mealHighlight: {
       fontFamily: fonts.bold,

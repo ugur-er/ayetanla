@@ -213,6 +213,11 @@ export interface ContextQuestion {
   /** Gösterilecek meal (arayüz diline göre) ve içinde kalın yazılacak karşılık */
   meal: string | null;
   mealHighlight: MealSpan | null;
+  /**
+   * Mealde kalın karşılık yoksa (yalnızca hiçbir âyette karşılığı bulunamayan
+   * nadir kelimeler) boşluğun altında gösterilen kelime-kelime anlam.
+   */
+  hint: string | null;
   position: number;
   answer: string;
   options: string[];
@@ -1499,6 +1504,9 @@ interface ContextRow extends LemmaRow {
  * - Hedef kelime, gerçek bir ayet içinde boşluk bırakılarak sorulur.
  * - Seçenekler aynı ayetteki kelimelerden, yetmezse kademedeki diğer kelimelerden gelir.
  * - Öğrenilen kelimeler sorulmaz.
+ * - Mealde karşılığı kalın gösterilebilen âyetler seçilir; kalın karşılık
+ *   ipucu olmadan boşluğu bulmak çok zor. Hiçbir âyette karşılığı bulunamayan
+ *   nadir kelimeler yine sorulur, ipucu olarak kelime-kelime anlamıyla.
  */
 export async function buildContextQuestions(
   db: SQLiteDatabase,
@@ -1508,6 +1516,9 @@ export async function buildContextQuestions(
 ): Promise<ContextQuestion[]> {
   const maxRank = Math.max(stage, 100);
   const notLearned = 'NOT EXISTS (SELECT 1 FROM user_learned ul WHERE ul.lemma_id = l.id)';
+  const hl = lang === 'tr' ? 'hl_tr' : 'hl_en';
+  const highlightable = `(w.${hl} IS NOT NULL
+         OR NOT EXISTS (SELECT 1 FROM words wx WHERE wx.lemma_id = l.id AND wx.${hl} IS NOT NULL))`;
   const select = `SELECT l.*, w.verse_key AS verse_key, w.surah AS w_surah, w.ayah AS w_ayah,
                          w.position AS position, w.surface AS surface, w.dy_start AS dy_start,
                          (SELECT COUNT(*) FROM words w3 WHERE w3.verse_key = w.verse_key) AS word_count,
@@ -1523,6 +1534,7 @@ export async function buildContextQuestions(
                    AND length(l.arabic) > 2
                    AND ${notLearned}
                    AND length(w.surface) > 1
+                   AND ${highlightable}
                    AND (SELECT COUNT(*) FROM words w2 WHERE w2.verse_key = w.verse_key) BETWEEN 4 AND 24`;
 
   const reviewed = await db.getAllAsync<ContextRow>(
@@ -1584,6 +1596,7 @@ export async function buildContextQuestions(
     used.add(row.id);
     usedVerses.add(row.verse_key);
     const { meal, highlight: mealHighlight } = mealWithHighlight(row, lang);
+    const gloss = (lang === 'tr' ? row.gloss_tr || row.gloss_en : row.gloss_en || row.gloss_tr)?.trim();
     questions.push({
       lemma: row,
       verseKey: row.verse_key,
@@ -1594,6 +1607,7 @@ export async function buildContextQuestions(
       mealEn: row.meal_en,
       meal,
       mealHighlight,
+      hint: mealHighlight ? null : gloss || meaning,
       position: blankAt,
       answer: row.surface,
       options: pick([row.surface, ...distractors], 4),
