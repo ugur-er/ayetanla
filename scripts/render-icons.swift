@@ -6,6 +6,7 @@
 //
 // Kullanım: swift scripts/render-icons.swift assets
 import AppKit
+import CoreText
 import CoreGraphics
 import Foundation
 
@@ -151,4 +152,70 @@ if CommandLine.arguments.count > 2 {
   let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
   try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: previewDir).appendingPathComponent("preview-round.png"))
   print("ön izleme yazıldı")
+}
+
+// Play Store görselleri (repo içinde store/): 512×512 simge ve 1024×500
+// tanıtım görseli. Kullanım: AYETANLA_STORE_DIR=store swift scripts/render-icons.swift assets
+if let storeDir = ProcessInfo.processInfo.environment["AYETANLA_STORE_DIR"] {
+  try? FileManager.default.createDirectory(atPath: storeDir, withIntermediateDirectories: true)
+  let space = CGColorSpace(name: CGColorSpace.sRGB)!
+
+  func writePNG(_ ctx: CGContext, _ name: String) {
+    let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
+    let url = URL(fileURLWithPath: storeDir).appendingPathComponent(name)
+    try! rep.representation(using: .png, properties: [:])!.write(to: url)
+    print("yazıldı:", url.path)
+  }
+
+  // Uygulamanın yazı tipleri (Montserrat başlık, IBM Plex Mono metin).
+  for path in [
+    "node_modules/@expo-google-fonts/montserrat/800ExtraBold/Montserrat_800ExtraBold.ttf",
+    "node_modules/@expo-google-fonts/ibm-plex-mono/500Medium/IBMPlexMono_500Medium.ttf",
+  ] {
+    var error: Unmanaged<CFError>?
+    if !CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: path) as CFURL, .process, &error) {
+      print("yazı tipi yüklenemedi:", path)
+    }
+  }
+
+  /// Metni sol üstten `top` kadar aşağıdaki taban çizgisine yazar (CG koordinatı y yukarı).
+  func drawText(_ ctx: CGContext, _ text: String, font name: String, size: CGFloat, color: CGColor, x: CGFloat, baseline top: CGFloat, height: CGFloat) {
+    let font = CTFontCreateWithName(name as CFString, size, nil)
+    let attributes: [NSAttributedString.Key: Any] = [
+      NSAttributedString.Key(kCTFontAttributeName as String): font,
+      NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+    ]
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+    ctx.saveGState()
+    ctx.textMatrix = .identity
+    ctx.textPosition = CGPoint(x: x, y: height - top)
+    CTLineDraw(line, ctx)
+    ctx.restoreGState()
+  }
+
+  // 512×512 simge: siyah tam kare (Play köşeleri kendisi yuvarlar).
+  let iconSize = 512
+  let icon = CGContext(data: nil, width: iconSize, height: iconSize, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  icon.translateBy(x: 0, y: CGFloat(iconSize))
+  icon.scaleBy(x: 1, y: -1)
+  icon.setFillColor(BLACK)
+  icon.fill(CGRect(x: 0, y: 0, width: iconSize, height: iconSize))
+  drawMark(icon, cx: CGFloat(iconSize) / 2, cy: CGFloat(iconSize) / 2, unit: CGFloat(iconSize) / 170)
+  writePNG(icon, "play-icon-512.png")
+
+  // 1024×500 tanıtım görseli: simgeyle aynı siyah zemin, solda işaret, sağda ad ve slogan.
+  let W = 1024, H = 500
+  let banner = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+  banner.setFillColor(BLACK)
+  banner.fill(CGRect(x: 0, y: 0, width: W, height: H))
+  banner.saveGState()
+  banner.translateBy(x: 0, y: CGFloat(H))
+  banner.scaleBy(x: 1, y: -1)
+  drawMark(banner, cx: 250, cy: 250, unit: 300 / 170)
+  banner.restoreGState()
+  let h = CGFloat(H)
+  drawText(banner, "Ayetanla", font: "Montserrat-ExtraBold", size: 92, color: CREAM, x: 456, baseline: 232, height: h)
+  drawText(banner, "Okuyabildiğin âyetleri", font: "IBMPlexMono-Medium", size: 30, color: rgb(0xA7A298), x: 460, baseline: 300, height: h)
+  drawText(banner, "artık anla", font: "IBMPlexMono-Medium", size: 30, color: GREEN, x: 460, baseline: 344, height: h)
+  writePNG(banner, "play-feature-graphic.png")
 }

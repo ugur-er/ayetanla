@@ -1,9 +1,17 @@
 name: Build Android APK
 
-# Yalnızca elle tetiklenir: değişiklikler toplanır, APK istenince derlenir.
-#   gh workflow run android-apk.yml
+# Yalnızca elle tetiklenir: değişiklikler toplanır, istenince derlenir.
+#   gh workflow run android-apk.yml                  -> APK, GitHub Releases'a
+#   gh workflow run android-apk.yml -f target=play   -> AAB, Play Console'a yüklemek için
+# İki hedef aynı çalıştırma sayacını (versionCode) paylaşır; sürüm kodu hep artar.
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: "apk (GitHub Releases) ya da play (Play Store için AAB)"
+        type: choice
+        options: [apk, play]
+        default: apk
 
 permissions:
   contents: write
@@ -51,6 +59,7 @@ jobs:
           echo "AYETANLA_KEYSTORE_PATH=$RUNNER_TEMP/ayetanla-release.p12" >> "$GITHUB_ENV"
 
       - name: Build release APK
+        if: inputs.target != 'play'
         working-directory: android
         env:
           AYETANLA_KEYSTORE_PASSWORD: ${{ secrets.AYETANLA_KEYSTORE_PASSWORD }}
@@ -58,6 +67,7 @@ jobs:
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Verify signature
+        if: inputs.target != 'play'
         run: |
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           cp android/app/build/outputs/apk/release/app-release.apk ayetanla.apk
@@ -65,7 +75,33 @@ jobs:
           grep -q "CN=Ayetanla" signature.txt
           ls -lh ayetanla.apk
 
+      - name: Build release AAB (Play Store)
+        if: inputs.target == 'play'
+        working-directory: android
+        env:
+          AYETANLA_KEYSTORE_PASSWORD: ${{ secrets.AYETANLA_KEYSTORE_PASSWORD }}
+          AYETANLA_KEY_ALIAS: ${{ secrets.AYETANLA_KEY_ALIAS }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Verify AAB signature
+        if: inputs.target == 'play'
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab ayetanla.aab
+          jarsigner -verify -verbose -certs ayetanla.aab > signature.txt
+          grep -q "jar verified" signature.txt
+          grep -m1 "CN=Ayetanla" signature.txt
+          ls -lh ayetanla.aab
+
+      - name: Upload AAB artifact
+        if: inputs.target == 'play'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ayetanla-play-${{ github.run_number }}
+          path: ayetanla.aab
+          retention-days: 30
+
       - name: Publish release
+        if: inputs.target != 'play'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

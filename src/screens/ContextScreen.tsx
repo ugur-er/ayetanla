@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
-import { ArabicText, Button, Card, Loading, ProgressBar, isolateRtl } from '../components/ui';
+import { ArabicText, Button, Card, Loading, ProgressBar } from '../components/ui';
 import {
   buildContextQuestions,
   buildReverseContextQuestions,
@@ -24,6 +24,17 @@ type Props = {
 };
 
 type ContextMode = 'ar' | 'tr';
+
+/** Cevap satırında Arapça kelimenin yeri. */
+const WORD_SLOT = '\u0000';
+
+function feedbackParts(text: string): string[] {
+  return text
+    .split(WORD_SLOT)
+    .flatMap((part, i) => (i === 0 ? [part] : [WORD_SLOT, part]))
+    .map((part) => (part === WORD_SLOT ? part : part.trim()))
+    .filter(Boolean);
+}
 type Phase = 'intro' | 'playing' | 'summary';
 
 interface SessionItem {
@@ -436,11 +447,21 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
               {isCorrect ? t('context_correct') : t('context_wrong')}
             </Text>
           </View>
-          <Text style={styles.feedbackAnswer}>
-            {isReverse
-              ? t('context_reverse_answer', { arabic: isolateRtl(item.surface), meaning })
-              : t('context_answer', { word: isolateRtl(item.lemma.arabic), meaning })}
-          </Text>
+          {/* Arapça kelime kendi yazı tipiyle (metin yazı tipi eş aralıklı; Arapça harfleri ayırıyordu). */}
+          <View style={styles.feedbackAnswerRow}>
+            {feedbackParts(isReverse ? t('context_reverse_answer', { arabic: WORD_SLOT, meaning }) : t('context_answer', { word: WORD_SLOT, meaning })).map(
+              (part, i) =>
+                part === WORD_SLOT ? (
+                  <ArabicText key={i} style={styles.feedbackArabic}>
+                    {isReverse ? item.surface : item.lemma.arabic}
+                  </ArabicText>
+                ) : (
+                  <Text key={i} style={styles.feedbackAnswer}>
+                    {part}
+                  </Text>
+                ),
+            )}
+          </View>
           {item.lemma.translit ? (
             <Text style={styles.feedbackTranslit}>{item.lemma.translit}</Text>
           ) : null}
@@ -826,8 +847,19 @@ const useStyles = makeStyles((colors) =>
     feedbackWrong: {
       color: colors.danger,
     },
-    feedbackAnswer: {
+    feedbackAnswerRow: {
       marginTop: spacing.sm,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: 6,
+    },
+    feedbackArabic: {
+      fontSize: 22,
+      lineHeight: 36,
+      color: colors.text,
+    },
+    feedbackAnswer: {
       fontSize: 15,
       fontFamily: fonts.regular,
       lineHeight: 22,

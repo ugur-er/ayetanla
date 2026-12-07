@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
@@ -19,6 +20,9 @@ import {
 } from '../db';
 import { STAGES, stageLabelKey } from '../stages';
 import { ANDROID_APK_URL, apkDownloadMode } from '../app-download';
+
+const PRIVACY_URL = 'https://ugur-er.github.io/ayetanla/privacy.html';
+const APP_VERSION = Constants.expoConfig?.version ?? '';
 
 const SCRIPT_OPTIONS: ArabicScript[] = ['abay', 'uthmani'];
 
@@ -317,9 +321,20 @@ export function SettingsScreen({ settings, updateSettings }: Props) {
       <SectionTitle>{t('settings_about')}</SectionTitle>
       <Card style={styles.card}>
         <Text style={styles.body}>{t('about_body')}</Text>
+        <Pressable
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.linkRow, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
+          <Text style={styles.linkText}>{t('privacy_policy')}</Text>
+          <Ionicons name="open-outline" size={14} color={colors.textMuted} />
+        </Pressable>
       </Card>
 
-      <Text style={styles.footer}>Ayetanla · 0.1.0 · {lang === 'tr' ? 'Ücretsiz, reklamsız' : 'Free, no ads'}</Text>
+      <Text style={styles.footer}>
+        Ayetanla{APP_VERSION ? ` · ${APP_VERSION}` : ''} · {lang === 'tr' ? 'Ücretsiz, reklamsız' : 'Free, no ads'}
+      </Text>
 
       <ConfirmModal
         visible={confirmOpen}
@@ -565,6 +580,18 @@ const useStyles = makeStyles((colors) =>
       fontFamily: fonts.regular,
       lineHeight: 20,
       color: colors.textMuted,
+    },
+    linkRow: {
+      marginTop: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    linkText: {
+      flex: 1,
+      fontSize: 14,
+      fontFamily: fonts.bold,
+      color: colors.primary,
     },
     version: {
       marginTop: spacing.sm,

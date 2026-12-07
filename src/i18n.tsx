@@ -12,6 +12,7 @@ const tr: Dict = {
   tab_quiz: 'Quiz',
   tab_cards: 'Kartlarım',
   n_words: '{n} kelime',
+  privacy_policy: 'Gizlilik politikası',
   words_title: 'Tüm kelimeler',
   words_entry_note: '{stage} · listeden kartlarına kelime ekle',
   words_count: '{n} kelime · {c} tanesi kartlarında',
@@ -406,10 +407,16 @@ const tr: Dict = {
   settings_content: 'İçerik sürümü',
   credit_title: 'Kaynaklar',
   credit_body:
-    'Kur’an metni: Tanzil Project (CC BY 3.0). Morfoloji: Quranic Arabic Corpus, University of Leeds (GPL). ' +
-    'Kelime anlamları: QuranicWords veri seti (GPL-3.0) ve Greentech Apps Foundation. ' +
-    'Kelime karşılıkları: quran.com. Sûre adları: quran.com. ' +
-    'Türkçeden tanıdık kelimeler: Vikisözlük köken bilgisi (kaikki.org, CC BY-SA).',
+    '• Kur’an metni (bilgisayar hattı): Tanzil Project, tanzil.net (CC BY 3.0).\n' +
+    '• Türk mushafı imlâsı: Diyanet Kur’an Platformu metni, github.com/alperenugus/Kuran üzerinden (CC BY 4.0); ' +
+    'harf denetimi Abay Quran Text, Muhammet Abay (CC BY 4.0).\n' +
+    '• Abay hattı yazı tipi: Muhammet Abay, izniyle.\n' +
+    '• Türkçe meal: ağırlıklı olarak Türkiye Diyanet Vakfı Meali (quran.com “Muslim Shahin” derlemesi ve alquran.cloud üzerinden).\n' +
+    '• İngilizce meal: Saheeh International.\n' +
+    '• Morfoloji: Quranic Arabic Corpus, University of Leeds (GPL).\n' +
+    '• Kelime anlamları: QuranicWords veri seti (GPL-3.0) ve Greentech Apps Foundation; kelime karşılıkları ve sûre adları: quran.com.\n' +
+    '• Türkçeden tanıdık kelimeler: Vikisözlük köken bilgisi (kaikki.org, CC BY-SA).\n' +
+    '• Kaynak kodu: github.com/ugur-er/ayetanla',
   about_body:
     'Ayetanla: okuduğun âyeti anla. Kur’an’ı okuyabilen ama anlamayanlar için, en çok geçen ' +
     'kelimelerden başlayarak kelime kelime anlama yolculuğu.',
@@ -423,6 +430,7 @@ const en: Dict = {
   tab_quiz: 'Quiz',
   tab_cards: 'My cards',
   n_words: '{n} words',
+  privacy_policy: 'Privacy policy',
   words_title: 'All words',
   words_entry_note: '{stage} · add words to your cards from the list',
   words_count: '{n} words · {c} in your cards',
@@ -818,10 +826,16 @@ const en: Dict = {
   settings_content: 'Content version',
   credit_title: 'Sources',
   credit_body:
-    'Quran text: Tanzil Project (CC BY 3.0). Morphology: Quranic Arabic Corpus, University of Leeds (GPL). ' +
-    'Word meanings: QuranicWords dataset (GPL-3.0) and Greentech Apps Foundation. ' +
-    'Word glosses: quran.com. Surah names: quran.com. ' +
-    'Words familiar from Turkish: Wiktionary etymologies (kaikki.org, CC BY-SA).',
+    '• Quran text (computer script): Tanzil Project, tanzil.net (CC BY 3.0).\n' +
+    '• Turkish mushaf orthography: Diyanet Quran Platform text via github.com/alperenugus/Kuran (CC BY 4.0); ' +
+    'letters checked against Abay Quran Text, Muhammet Abay (CC BY 4.0).\n' +
+    '• Abay script font: Muhammet Abay, with permission.\n' +
+    '• Turkish translation: mostly the Türkiye Diyanet Vakfı translation (via the quran.com “Muslim Shahin” edition and alquran.cloud).\n' +
+    '• English translation: Saheeh International.\n' +
+    '• Morphology: Quranic Arabic Corpus, University of Leeds (GPL).\n' +
+    '• Word meanings: QuranicWords dataset (GPL-3.0) and Greentech Apps Foundation; word glosses and surah names: quran.com.\n' +
+    '• Words familiar from Turkish: Wiktionary etymologies (kaikki.org, CC BY-SA).\n' +
+    '• Source code: github.com/ugur-er/ayetanla',
   about_body:
     'Ayetanla means “understand the verse”. A word-by-word journey, starting from the most frequent ' +
     'words, for those who can read the Quran but not yet understand it.',
