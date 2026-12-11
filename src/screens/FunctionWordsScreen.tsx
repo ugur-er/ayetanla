@@ -25,13 +25,15 @@ type Props = {
   onOpenLearned?: () => void;
   /** Pekiştirme turu olarak açıldıysa özet ekranında çağrılır. */
   onRoundComplete?: () => void;
+  /** Günün akışından açıldıysa verilir: açılış atlanır, özette "Devam et" çıkar. */
+  onContinue?: () => void;
 };
 
 type Phase = 'intro' | 'playing' | 'summary';
 
 const TOTAL_QUESTIONS = 10;
 
-export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }: Props) {
+export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete, onContinue }: Props) {
   const styles = useStyles();
   const colors = useColors();
   const db = useSQLiteContext();
@@ -42,7 +44,7 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [score, setScore] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(onContinue != null);
   const [noWords, setNoWords] = useState(false);
   const [progress, setProgress] = useState<FunctionProgress | null>(null);
 
@@ -91,6 +93,16 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
       setLoading(false);
     }
   };
+
+  // Günün akışında açılış ekranı atlanır; soru yoksa `start` açılışa düşer.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (onContinue && !autoStarted.current) {
+      autoStarted.current = true;
+      void start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const choose = async (option: string) => {
     const question = questions[index];
@@ -158,9 +170,6 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
                   value={progress.total > 0 ? progress.mastered / progress.total : 0}
                   style={styles.introBar}
                 />
-                <Text style={styles.progressHint}>
-                  {t('functions_coverage', { p: progress.coverage.toFixed(1) })}
-                </Text>
                 {onOpenLearned ? (
                   <View style={styles.progressLink}>
                     <Text style={styles.progressLinkText}>{t('functions_learned_open')}</Text>
@@ -170,29 +179,6 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
               </Card>
             </Pressable>
           ) : null}
-
-          <Card style={styles.methodCard}>
-            <View style={styles.methodRow}>
-              <View style={styles.methodStep}>
-                <Text style={styles.methodNumber}>1</Text>
-              </View>
-              <Text style={styles.methodText}>{t('functions_how_1')}</Text>
-            </View>
-            <View style={styles.methodRow}>
-              <View style={styles.methodStep}>
-                <Text style={styles.methodNumber}>2</Text>
-              </View>
-              <Text style={styles.methodText}>{t('functions_how_2')}</Text>
-            </View>
-            <View style={styles.methodRow}>
-              <View style={styles.methodStep}>
-                <Text style={styles.methodNumber}>3</Text>
-              </View>
-              <Text style={styles.methodText}>{t('functions_how_3')}</Text>
-            </View>
-          </Card>
-
-          <Text style={styles.introNote}>{t('functions_intro_note')}</Text>
           {noWords ? <Text style={styles.introNote}>{t('functions_no_words')}</Text> : null}
           <Button label={t('functions_start')} onPress={start} icon="play" style={styles.startButton} />
         </ScrollView>
@@ -225,7 +211,16 @@ export function FunctionWordsScreen({ onClose, onOpenLearned, onRoundComplete }:
               {t('functions_progress')}: {progress.mastered} / {progress.total}
             </Text>
           ) : null}
-          <Button label={t('functions_again')} onPress={start} icon="refresh" style={styles.startButton} />
+          {onContinue ? (
+            <Button label={t('day_continue')} onPress={onContinue} icon="arrow-forward" style={styles.startButton} />
+          ) : null}
+          <Button
+            label={t('functions_again')}
+            onPress={start}
+            icon="refresh"
+            variant={onContinue ? 'ghost' : 'primary'}
+            style={onContinue ? styles.secondaryButton : styles.startButton}
+          />
           <Button label={t('functions_back')} onPress={onClose} variant="ghost" style={styles.secondaryButton} />
         </ScrollView>
       </View>

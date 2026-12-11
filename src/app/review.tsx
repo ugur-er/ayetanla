@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { buildSession, getDailyQuest, type StudyItem } from '../db';
 import { useAppSettings } from '../context/settings';
 import { Loading } from '../components/ui';
 import { ReviewScreen } from '../screens/ReviewScreen';
+import { useContinueDay } from '../hooks/use-continue-day';
 
 export default function ReviewRoute() {
   const styles = useStyles();
@@ -19,6 +20,9 @@ export default function ReviewRoute() {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { settings } = useAppSettings();
+  const { flow } = useLocalSearchParams<{ flow?: string }>();
+  const continueDay = useContinueDay();
+  const onContinue = flow === '1' ? () => void continueDay() : undefined;
   const [items, setItems] = useState<StudyItem[] | null>(null);
   const [minRemaining, setMinRemaining] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -86,15 +90,21 @@ export default function ReviewRoute() {
         </View>
         <Text style={styles.emptyTitle}>{t('no_cards_title')}</Text>
         <Text style={styles.emptyBody}>{t('no_cards_body')}</Text>
-        <Text onPress={close} style={styles.backLink}>
-          {t('back_home')}
+        <Text onPress={onContinue ?? close} style={styles.backLink}>
+          {onContinue ? t('day_continue') : t('back_home')}
         </Text>
       </View>
     );
   }
 
   return (
-    <ReviewScreen items={items} settings={settings} minRemaining={minRemaining} onClose={close} />
+    <ReviewScreen
+      items={items}
+      settings={settings}
+      minRemaining={minRemaining}
+      onClose={close}
+      onContinue={onContinue}
+    />
   );
 }
 

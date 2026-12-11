@@ -164,9 +164,7 @@ const useStyles = makeStyles((colors) =>
     card: {
       backgroundColor: colors.surface,
       borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: spacing.lg,
+      padding: spacing.lg + 2,
     },
     sectionTitle: {
       fontSize: 12,
@@ -191,10 +189,10 @@ const useStyles = makeStyles((colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: radius.md,
-      paddingVertical: 14,
+      borderRadius: radius.lg,
+      paddingVertical: 15,
       paddingHorizontal: spacing.lg,
-      minHeight: 50,
+      minHeight: 54,
     },
     ghostButton: {
       borderWidth: 1,

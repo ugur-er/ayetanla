@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { resolveLang } from './day-flow';
 import type { Lang } from './i18n';
 import { mealWithHighlight, type MealSpan } from './meal-highlight';
 import { restorePendingUserData } from './content-update';
@@ -394,29 +395,43 @@ function parseBool(value: string | undefined, fallback: boolean): boolean {
   return value === '1' || value === 'true';
 }
 
+function deviceLocale(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().locale;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function loadSettings(db: SQLiteDatabase): Promise<Settings> {
   // migration_* satırları iç bayraklardır; kullanıcı ayarı sayılmaz.
   const rows = await db.getAllAsync<{ key: string; value: string }>(
     "SELECT key, value FROM settings WHERE key NOT LIKE 'migration\\_%' ESCAPE '\\'",
   );
   const map = new Map(rows.map((r) => [r.key, r.value]));
+  // Hiç ayar satırı yoksa temiz kurulumdur: kurulum soruları sorulmaz, dil
+  // cihaz dilinden seçilip hemen kaydedilir (sonraki açılışlarda değişmesin).
+  const freshInstall = rows.length === 0;
+  const lang = resolveLang(map.get('lang'), freshInstall, deviceLocale());
+  if (freshInstall) {
+    await saveSetting(db, 'lang', lang);
+    await saveSetting(db, 'onboarded', true);
+  }
   const num = (key: keyof Settings, fallback: number) => {
     const raw = map.get(key);
     const n = raw === undefined ? NaN : Number(raw);
     return Number.isFinite(n) ? n : fallback;
   };
-  const lang = map.get('lang');
   return {
-    lang: lang === 'en' ? 'en' : 'tr',
+    lang,
     // Eski sürümde 40'a kadar seçilebiliyordu ama günde en fazla 30 açılıyordu.
     dailyNew: Math.max(1, Math.min(DAILY_NEW_MAX, num('dailyNew', DEFAULT_SETTINGS.dailyNew))),
     stage: num('stage', DEFAULT_SETTINGS.stage),
     lastSurah: num('lastSurah', DEFAULT_SETTINGS.lastSurah),
     lastAyah: num('lastAyah', DEFAULT_SETTINGS.lastAyah),
     showGlosses: parseBool(map.get('showGlosses'), DEFAULT_SETTINGS.showGlosses),
-    // Hiç ayar satırı yoksa temiz kurulumdur: tanıtım gösterilir.
-    // Var olan kullanıcılar tanıtıma zorlanmaz.
-    onboarded: parseBool(map.get('onboarded'), rows.length > 0),
+    // Kurulum soruları kalktı; tanıtım `introSeen` ile yönetilir.
+    onboarded: true,
     showStreak: parseBool(map.get('showStreak'), DEFAULT_SETTINGS.showStreak),
     // Yeni ve mevcut kullanıcılar tanıtımı bir kez görür.
     introSeen: parseBool(map.get('introSeen'), false),

@@ -16,6 +16,8 @@ type Props = {
   questMode?: boolean;
   /** Görev quizinin ilk turu bitince çağrılır. */
   onRoundComplete?: () => void;
+  /** Geri düğmesi (Pratik'e ya da önceki ekrana döner). */
+  onClose?: () => void;
 };
 
 type Phase = 'intro' | 'playing' | 'summary';
@@ -33,7 +35,7 @@ function pctOf(progress: TierProgress | null): number {
   return Math.round((progress.learned / progress.total) * 100);
 }
 
-export function QuizScreen({ settings, questMode = false, onRoundComplete }: Props) {
+export function QuizScreen({ settings, questMode = false, onRoundComplete, onClose }: Props) {
   const styles = useStyles();
   const { script } = useArabicScript();
   const colors = useColors();
@@ -200,6 +202,11 @@ export function QuizScreen({ settings, questMode = false, onRoundComplete }: Pro
     return (
       <SafeAreaView edges={['top']} style={styles.safe}>
         <ScrollView style={styles.screen} contentContainerStyle={styles.introContent}>
+          {onClose ? (
+            <Pressable onPress={onClose} hitSlop={10} style={styles.backButton} accessibilityLabel={t('back')}>
+              <Ionicons name="chevron-back" size={20} color={colors.text} />
+            </Pressable>
+          ) : null}
           <View style={styles.introHead}>
             <View style={styles.introIcon}>
               <Ionicons name="flash-outline" size={30} color={colors.primary} />

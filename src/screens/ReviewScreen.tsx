@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
-import { fonts, makeStyles, radius, spacing, useColors, type Palette } from '../theme';
+import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { ArabicText, Pill, ProgressBar, isolateRtl } from '../components/ui';
 import { useArabicFont } from '../arabic-script';
 import { HighlightedMeal } from '../components/HighlightedMeal';
@@ -20,8 +20,8 @@ import {
   type Settings,
   type StudyItem,
 } from '../db';
-import { previewIntervals, Rating, type Grade } from '../srs';
-import { categoryLabel } from '../labels';
+import { Rating, type Grade } from '../srs';
+import { removeLemma, requeueAfter } from '../review-queue';
 
 type Props = {
   items: StudyItem[];
@@ -29,14 +29,9 @@ type Props = {
   /** Bu oturumda "Gün tamam" için kaç kart puanlanmalı (0: gösterme). */
   minRemaining?: number;
   onClose: () => void;
+  /** Günün akışından açıldıysa verilir: oturum sonunda "Devam et" sıradaki adıma geçer. */
+  onContinue?: () => void;
 };
-
-const ratingColors = (colors: Palette): Record<number, { bg: string; fg: string }> => ({
-  [Rating.Again]: { bg: colors.dangerSoft, fg: colors.dangerStrong },
-  [Rating.Hard]: { bg: colors.warningSoft, fg: colors.warning },
-  [Rating.Good]: { bg: colors.primary, fg: colors.onPrimary },
-  [Rating.Easy]: { bg: colors.infoSoft, fg: colors.info },
-});
 
 function splitVerse(text: string, surface: string): [string, string, string] | null {
   const word = surface.trim();
@@ -64,6 +59,11 @@ function exampleParts(example: ExampleVerse): [string, string, string] | null {
  * henüz tekrarlanmamış kartlar sayılır; bugün çalışılıp kısa aralıkla geri
  * gelen kartlar ek pratiktir.
  */
+/** Oturumdaki kart; "Bilemedim" denince aynı kelime yeni bir geçişle (pass) yeniden eklenir. */
+type SessionCard = StudyItem & { pass?: number };
+
+const keyOf = (item: SessionCard) => `${item.lemma.id}#${item.pass ?? 0}`;
+
 function countsForQuest(item: StudyItem): boolean {
   if (item.isNew || !item.card.last_review) return true;
   const now = new Date();
@@ -71,14 +71,14 @@ function countsForQuest(item: StudyItem): boolean {
   return item.card.last_review < startOfDay.toISOString();
 }
 
-export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Props) {
+export function ReviewScreen({ items, settings, minRemaining = 0, onClose, onContinue }: Props) {
   const styles = useStyles();
   const arabicFont = useArabicFont();
   const colors = useColors();
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
-  const [sessionItems, setSessionItems] = useState<StudyItem[]>(items);
+  const [sessionItems, setSessionItems] = useState<SessionCard[]>(items);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(false);
@@ -91,11 +91,9 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
   const [questGraded, setQuestGraded] = useState(0);
 
   const item = sessionItems[index];
-  const isGraded = item ? gradedIds.has(item.lemma.id) : false;
-  const previews = useMemo(
-    () => (item ? previewIntervals(item.card, new Date(), lang) : {}),
-    [item, lang],
-  );
+  const isGraded = item ? gradedIds.has(keyOf(item)) : false;
+  /** Bu kelime oturumda (herhangi bir geçişte) puanlandı mı? Görev sayacı bir kez sayar. */
+  const lemmaGraded = (lemmaId: string) => [...gradedIds].some((key) => key.startsWith(`${lemmaId}#`));
 
   useEffect(() => {
     if (!item) return;
@@ -113,11 +111,11 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
   const verseParts = example ? exampleParts(example) : null;
   const exampleMeal = example ? mealWithHighlight(example, lang) : null;
 
-  const goTo = (next: number, nextGraded?: boolean) => {
-    const target = sessionItems[next];
+  const goTo = (next: number, nextGraded?: boolean, list: SessionCard[] = sessionItems) => {
+    const target = list[next];
     if (!target) return;
     setIndex(next);
-    setRevealed(nextGraded ?? gradedIds.has(target.lemma.id));
+    setRevealed(nextGraded ?? gradedIds.has(keyOf(target)));
     setExample(null);
   };
 
@@ -137,24 +135,29 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
     if (busy || !item) return;
     setBusy(true);
     try {
-      await applyGrade(db, item.card, rating, new Date());
-      const counts = !gradedIds.has(item.lemma.id) && countsForQuest(item);
-      setGradedIds((prev) => new Set(prev).add(item.lemma.id));
+      const updated = await applyGrade(db, item.card, rating, new Date());
+      const counts = !lemmaGraded(item.lemma.id) && countsForQuest(item);
+      setGradedIds((prev) => new Set(prev).add(keyOf(item)));
+      // Bilinmeyen kart birkaç kart sonra aynı oturumda yeniden sorulur.
+      let list = sessionItems;
+      if (rating === Rating.Again) {
+        list = requeueAfter(sessionItems, index, { ...item, card: updated, isNew: false, pass: (item.pass ?? 0) + 1 });
+        setSessionItems(list);
+      }
       setReviewedCount((count) => count + 1);
       if (counts) {
         const next = questGraded + 1;
         setQuestGraded(next);
         // Günün asgarisine ulaşıldı: oturum sürüyorsa kısa ve sakin bir not.
-        if (minRemaining > 0 && next === minRemaining && index + 1 < sessionItems.length) {
+        if (minRemaining > 0 && next === minRemaining && index + 1 < list.length) {
           setMilestone(true);
           setTimeout(() => setMilestone(false), 4000);
         }
       }
-      if (index + 1 >= sessionItems.length) {
+      if (index + 1 >= list.length) {
         setDone(true);
       } else {
-        const nextItem = sessionItems[index + 1];
-        goTo(index + 1, gradedIds.has(nextItem.lemma.id));
+        goTo(index + 1, gradedIds.has(keyOf(list[index + 1])), list);
       }
     } finally {
       setBusy(false);
@@ -167,10 +170,12 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
     setBusy(true);
     try {
       await markLearned(db, item.lemma.id);
-      let next = sessionItems.filter((row) => row.lemma.id !== item.lemma.id);
+      // Kelimenin bütün geçişleri çıkar; konum, önceki geçiş silindiyse geri kayar.
+      const removed = removeLemma(sessionItems, index, item.lemma.id);
+      let next = removed.list;
       // Henüz çalışılmamış yeni bir kelime "Öğrendim" denirse günün yeni
       // kelime hedefi eksik kalmasın: yerine sıradaki kelimeyi ekle.
-      if (item.isNew && !gradedIds.has(item.lemma.id)) {
+      if (item.isNew && !lemmaGraded(item.lemma.id)) {
         try {
           const extra = await drawNewItems(
             db,
@@ -186,10 +191,10 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
       }
       setSessionItems(next);
       setLearnedCount((count) => count + 1);
-      setRevealed(false);
-      setExample(null);
-      if (next.length === 0 || index >= next.length) {
+      if (next.length === 0 || removed.index >= next.length) {
         setDone(true);
+      } else {
+        goTo(removed.index, undefined, next);
       }
     } finally {
       setBusy(false);
@@ -210,8 +215,8 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
           {learnedCount > 0 ? (
             <Text style={styles.doneLearned}>{t('session_learned', { n: learnedCount })}</Text>
           ) : null}
-          <Pressable onPress={onClose} style={styles.doneButton}>
-            <Text style={styles.doneButtonText}>{t('back_home')}</Text>
+          <Pressable onPress={onContinue ?? onClose} style={styles.doneButton}>
+            <Text style={styles.doneButtonText}>{onContinue ? t('day_continue') : t('back_home')}</Text>
           </Pressable>
           {sessionItems.length > 0 ? (
             <Pressable
@@ -249,7 +254,6 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
         </Pressable>
         <View style={styles.progressWrap}>
           <View style={styles.progressLabels}>
-            <Text style={styles.progressTitle}>{t('review_title')}</Text>
             <Text style={styles.progressCount}>
               {index + 1} / {sessionItems.length}
             </Text>
@@ -267,20 +271,16 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => setRevealed(true)} style={styles.card}>
-          <View style={styles.cardTop}>
-            <Pill label={item.isNew ? t('new_word') : t('review_word')} tone={item.isNew ? 'gold' : 'green'} />
-            <Pill label={categoryLabel(item.lemma.category, t)} />
-          </View>
+          {item.isNew ? (
+            <View style={styles.cardTop}>
+              <Pill label={t('new_word')} tone="gold" />
+            </View>
+          ) : null}
 
           <ArabicText style={styles.cardArabic}>{item.lemma.arabic}</ArabicText>
           <Text style={styles.cardTranslit}>{item.lemma.translit ?? ''}</Text>
 
-          {!revealed ? (
-            <View style={styles.revealHint}>
-              <Ionicons name="eye-outline" size={18} color={colors.textMuted} />
-              <Text style={styles.revealHintText}>{t('tap_to_reveal')}</Text>
-            </View>
-          ) : (
+          {!revealed ? null : (
             <View style={styles.answer}>
               <Text style={styles.meaning}>{meaning || fallbackMeaning || '—'}</Text>
               {lang === 'tr' && item.lemma.familiar_kind && item.lemma.familiar_tr ? (
@@ -328,9 +328,6 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
           )}
         </Pressable>
 
-        <Text style={styles.footnote}>
-          {settings.stage} · {t('settings_stage')}
-        </Text>
       </ScrollView>
 
       {isGraded ? (
@@ -346,39 +343,37 @@ export function ReviewScreen({ items, settings, minRemaining = 0, onClose }: Pro
         </View>
       ) : revealed ? (
         <>
-          <Pressable
-            disabled={busy}
-            onPress={learnWord}
-            style={({ pressed }) => [styles.learnButton, { opacity: pressed || busy ? 0.7 : 1 }]}
-          >
-            <Ionicons name="checkmark-done-outline" size={16} color={colors.primary} />
-            <Text style={styles.learnButtonText}>{t('mark_learned')}</Text>
+          <Pressable disabled={busy} onPress={learnWord} hitSlop={8} style={styles.knowLink}>
+            <Text style={styles.knowLinkText}>{t('review_already_know')}</Text>
           </Pressable>
           <View style={styles.ratingRow}>
-          {([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[]).map((rating) => {
-            const palette = ratingColors(colors)[rating];
-            const label =
-              rating === Rating.Again ? t('again') : rating === Rating.Hard ? t('hard') : rating === Rating.Good ? t('good') : t('easy');
-            return (
-              <Pressable
-                key={rating}
-                disabled={busy}
-                onPress={() => grade(rating)}
-                style={({ pressed }) => [
-                  styles.ratingButton,
-                  { backgroundColor: palette.bg, opacity: pressed || busy ? 0.75 : 1 },
-                ]}
-              >
-                <Text style={[styles.ratingLabel, { color: palette.fg }]}>{label}</Text>
-                <Text style={[styles.ratingInterval, { color: palette.fg }]}>{previews[rating] ?? '—'}</Text>
-              </Pressable>
-            );
-          })}
+            <Pressable
+              disabled={busy}
+              onPress={() => grade(Rating.Again)}
+              style={({ pressed }) => [styles.ratingButton, styles.ratingNo, { opacity: pressed || busy ? 0.75 : 1 }]}
+            >
+              <Ionicons name="close" size={20} color={colors.dangerStrong} />
+              <Text style={[styles.ratingLabel, { color: colors.dangerStrong }]}>{t('review_dont_know')}</Text>
+            </Pressable>
+            <Pressable
+              disabled={busy}
+              onPress={() => grade(Rating.Good)}
+              style={({ pressed }) => [styles.ratingButton, styles.ratingYes, { opacity: pressed || busy ? 0.75 : 1 }]}
+            >
+              <Ionicons name="checkmark" size={20} color={colors.onPrimary} />
+              <Text style={[styles.ratingLabel, { color: colors.onPrimary }]}>{t('review_know')}</Text>
+            </Pressable>
           </View>
         </>
       ) : (
-        <View style={styles.bottomHint}>
-          <Text style={styles.bottomHintText}>{t('tap_to_reveal')}</Text>
+        <View style={styles.revealRow}>
+          <Pressable
+            onPress={() => setRevealed(true)}
+            style={({ pressed }) => [styles.revealButton, { opacity: pressed ? 0.85 : 1 }]}
+          >
+            <Ionicons name="eye-outline" size={18} color={colors.onPrimary} />
+            <Text style={styles.revealButtonText}>{t('review_reveal')}</Text>
+          </Pressable>
         </View>
       )}
     </View>
@@ -583,31 +578,41 @@ const useStyles = makeStyles((colors) =>
     },
     ratingButton: {
       flex: 1,
-      borderRadius: radius.md,
-      paddingVertical: spacing.md,
+      flexDirection: 'row',
+      gap: spacing.sm,
+      borderRadius: radius.lg,
       alignItems: 'center',
-      minHeight: 62,
       justifyContent: 'center',
+      minHeight: 58,
+    },
+    ratingNo: {
+      backgroundColor: colors.dangerSoft,
+    },
+    ratingYes: {
+      backgroundColor: colors.primary,
     },
     ratingLabel: {
-      fontSize: 14,
+      fontSize: 16,
       fontFamily: fonts.bold,
     },
-    ratingInterval: {
-      marginTop: 2,
-      fontSize: 10,
-      fontFamily: fonts.semibold,
-      opacity: 0.8,
-    },
-    bottomHint: {
+    revealRow: {
       paddingHorizontal: spacing.lg,
-      paddingBottom: spacing.md,
-      alignItems: 'center',
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.sm,
     },
-    bottomHintText: {
-      fontSize: 12,
-      fontFamily: fonts.regular,
-      color: colors.textMuted,
+    revealButton: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 58,
+      borderRadius: radius.lg,
+      backgroundColor: colors.primary,
+    },
+    revealButtonText: {
+      fontSize: 16,
+      fontFamily: fonts.bold,
+      color: colors.onPrimary,
     },
     gradedFooter: {
       paddingHorizontal: spacing.lg,
@@ -650,23 +655,15 @@ const useStyles = makeStyles((colors) =>
       fontFamily: fonts.bold,
       color: colors.textMuted,
     },
-    learnButton: {
-      marginHorizontal: spacing.lg,
-      marginTop: spacing.sm,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 11,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.primarySoft,
-      backgroundColor: colors.primarySoft,
+    knowLink: {
+      alignSelf: 'center',
+      paddingVertical: spacing.sm,
     },
-    learnButtonText: {
-      fontSize: 13,
-      fontFamily: fonts.bold,
-      color: colors.primary,
+    knowLinkText: {
+      fontSize: 14,
+      fontFamily: fonts.medium,
+      color: colors.textMuted,
+      textDecorationLine: 'underline',
     },
     doneLearned: {
       marginTop: 6,

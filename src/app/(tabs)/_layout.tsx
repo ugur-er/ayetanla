@@ -62,9 +62,9 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="quiz"
+        name="practice"
         options={{
-          title: t('tab_quiz'),
+          title: t('tab_practice'),
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'flash' : 'flash-outline'} size={20} color={typeof color === 'string' ? color : colors.textMuted} />
           ),

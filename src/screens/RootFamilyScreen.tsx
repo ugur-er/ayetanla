@@ -20,6 +20,8 @@ type Props = {
   onClose: () => void;
   /** Pekiştirme turu olarak açıldıysa özet ekranında çağrılır. */
   onRoundComplete?: () => void;
+  /** Günün akışından açıldıysa verilir: açılış atlanır, özette "Devam et" çıkar. */
+  onContinue?: () => void;
   /** Görevden açıldı: kökler yalnızca destedeki kelimelerden seçilir. */
   deckOnly?: boolean;
 };
@@ -138,7 +140,7 @@ function lemmaMeaning(question: RootQuestion, lang: 'tr' | 'en'): string {
   return (primary || secondary || '').trim();
 }
 
-export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly = false }: Props) {
+export function RootFamilyScreen({ settings, onClose, onRoundComplete, onContinue, deckOnly = false }: Props) {
   const styles = useStyles();
   const colors = useColors();
   const db = useSQLiteContext();
@@ -149,7 +151,7 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [score, setScore] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(onContinue != null);
   const [noWords, setNoWords] = useState(false);
 
   const completeRef = useRef(onRoundComplete);
@@ -179,6 +181,16 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
       setLoading(false);
     }
   };
+
+  // Günün akışında açılış ekranı atlanır; soru yoksa `start` açılışa düşer.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (onContinue && !autoStarted.current) {
+      autoStarted.current = true;
+      void start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const choose = (option: string) => {
     if (selected != null) return;
@@ -213,29 +225,6 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
             </View>
             <Text style={styles.introBody}>{t('roots_intro')}</Text>
           </View>
-
-          <Card style={styles.methodCard}>
-            <View style={styles.methodRow}>
-              <View style={styles.methodStep}>
-                <Text style={styles.methodNumber}>1</Text>
-              </View>
-              <Text style={styles.methodText}>{t('roots_how_1')}</Text>
-            </View>
-            <View style={styles.methodRow}>
-              <View style={styles.methodStep}>
-                <Text style={styles.methodNumber}>2</Text>
-              </View>
-              <Text style={styles.methodText}>{t('roots_how_2')}</Text>
-            </View>
-            <View style={styles.methodRow}>
-              <View style={styles.methodStep}>
-                <Text style={styles.methodNumber}>3</Text>
-              </View>
-              <Text style={styles.methodText}>{t('roots_how_3')}</Text>
-            </View>
-          </Card>
-
-          <Text style={styles.introNote}>{t('roots_intro_note')}</Text>
           {noWords ? <Text style={styles.introNote}>{t('roots_no_words')}</Text> : null}
           <Button label={t('roots_start')} onPress={start} icon="play" style={styles.startButton} />
         </ScrollView>
@@ -263,7 +252,16 @@ export function RootFamilyScreen({ settings, onClose, onRoundComplete, deckOnly 
           </View>
           <Text style={styles.introTitle}>{t('roots_score', { n: score, total: questions.length })}</Text>
           <Text style={styles.introBody}>{good ? t('roots_summary_good') : t('roots_summary_try')}</Text>
-          <Button label={t('roots_again')} onPress={start} icon="refresh" style={styles.startButton} />
+          {onContinue ? (
+            <Button label={t('day_continue')} onPress={onContinue} icon="arrow-forward" style={styles.startButton} />
+          ) : null}
+          <Button
+            label={t('roots_again')}
+            onPress={start}
+            icon="refresh"
+            variant={onContinue ? 'ghost' : 'primary'}
+            style={onContinue ? styles.secondaryButton : styles.startButton}
+          />
           <Button label={t('roots_back')} onPress={onClose} variant="ghost" style={styles.secondaryButton} />
         </ScrollView>
       </View>

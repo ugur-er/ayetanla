@@ -8,12 +8,13 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvide
 import { loadAsync as loadFontAsync, useFonts } from 'expo-font';
 // Yalnızca kullanılan kalınlıklar; paketin ana girişi tüm kalınlıkları
 // (≈5 MB) uygulamaya gömerdi.
-import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
-import { IBMPlexMono_400Regular_Italic } from '@expo-google-fonts/ibm-plex-mono/400Regular_Italic';
-import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
-import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
-import { IBMPlexMono_700Bold } from '@expo-google-fonts/ibm-plex-mono/700Bold';
-import { IBMPlexMono_700Bold_Italic } from '@expo-google-fonts/ibm-plex-mono/700Bold_Italic';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_400Regular_Italic } from '@expo-google-fonts/inter/400Regular_Italic';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Inter_700Bold_Italic } from '@expo-google-fonts/inter/700Bold_Italic';
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
 import { Montserrat_800ExtraBold } from '@expo-google-fonts/montserrat/800ExtraBold';
 import { I18nProvider } from '../i18n';
 import { ThemeProvider, fonts, makeStyles, spacing, useColors, useTheme } from '../theme';
@@ -496,12 +497,13 @@ function ThemedStatusBar() {
 
 function ThemedRoot() {
   const [fontsLoaded, fontError] = useFonts({
-    IBMPlexMono_400Regular,
-    IBMPlexMono_400Regular_Italic,
-    IBMPlexMono_500Medium,
-    IBMPlexMono_600SemiBold,
-    IBMPlexMono_700Bold,
-    IBMPlexMono_700Bold_Italic,
+    Inter_400Regular,
+    Inter_400Regular_Italic,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_700Bold_Italic,
+    Inter_800ExtraBold,
     Montserrat_800ExtraBold,
   });
 
@@ -625,6 +627,8 @@ function AppNavigator() {
         <Stack.Screen name="familiar" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="intro" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="review" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="day-done" options={{ animation: 'fade' }} />
+        <Stack.Screen name="quiz" options={{ animation: 'slide_from_right' }} />
       </Stack>
     </NavigationThemeProvider>
   );

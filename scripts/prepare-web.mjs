@@ -135,7 +135,7 @@ const webPolish = `
       })();
     </script>`;
 
-const SPA_ROUTES = ['read', 'context', 'quiz', 'settings', 'cards', 'deck', 'words', 'roots', 'functions', 'review', 'familiar', 'intro'];
+const SPA_ROUTES = ['read', 'context', 'quiz', 'settings', 'cards', 'deck', 'words', 'roots', 'functions', 'review', 'familiar', 'intro', 'day-done', 'practice'];
 
 let html = await readFile(indexPath, 'utf8');
 let changed = false;

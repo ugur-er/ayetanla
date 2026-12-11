@@ -216,18 +216,20 @@ export function makeStyles<T>(factory: (colors: Palette) => T): () => T {
 }
 
 /**
- * Yazı tipleri: gövde metni IBM Plex Mono (ambalajdaki eşaralıklı yazı),
- * büyük başlıklar Montserrat ExtraBold (CICATRIS logosundaki ağır geometrik
- * yazı). Özel yazı tiplerinde `fontWeight` yerine doğrudan bu aileler kullanılır;
- * aksi halde Android kalınlığı yok sayar, web ise ikinci kez kalınlaştırır.
+ * Yazı tipleri: gövde metni Inter (sade, okunaklı), logo ve büyük başlıklar
+ * Montserrat ExtraBold. Özel yazı tiplerinde `fontWeight` yerine doğrudan bu
+ * aileler kullanılır; aksi halde Android kalınlığı yok sayar, web ise ikinci
+ * kez kalınlaştırır. (Arapça metin bunun dışındadır: Abay hattında kalınlık
+ * `fontWeight` ile verilir.)
  */
 export const fonts = {
-  regular: 'IBMPlexMono_400Regular',
-  medium: 'IBMPlexMono_500Medium',
-  semibold: 'IBMPlexMono_600SemiBold',
-  bold: 'IBMPlexMono_700Bold',
-  italic: 'IBMPlexMono_400Regular_Italic',
-  boldItalic: 'IBMPlexMono_700Bold_Italic',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+  heavy: 'Inter_800ExtraBold',
+  italic: 'Inter_400Regular_Italic',
+  boldItalic: 'Inter_700Bold_Italic',
   display: 'Montserrat_800ExtraBold',
 };
 
@@ -241,10 +243,10 @@ export const spacing = {
 };
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 18,
-  xl: 26,
+  sm: 10,
+  md: 14,
+  lg: 20,
+  xl: 28,
   pill: 999,
 };
 

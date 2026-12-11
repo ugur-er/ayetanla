@@ -21,6 +21,8 @@ type Props = {
   onClose?: () => void;
   /** Pekiştirme turu olarak açıldıysa özet ekranında çağrılır. */
   onRoundComplete?: () => void;
+  /** Günün akışından açıldıysa verilir: açılış atlanır, özette "Devam et" çıkar. */
+  onContinue?: () => void;
 };
 
 type ContextMode = 'ar' | 'tr';
@@ -105,7 +107,7 @@ function toReverseItem(question: ReverseContextQuestion): SessionItem {
   };
 }
 
-export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
+export function ContextScreen({ settings, onClose, onRoundComplete, onContinue }: Props) {
   const styles = useStyles();
   const colors = useColors();
   const db = useSQLiteContext();
@@ -116,7 +118,7 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [score, setScore] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(onContinue != null);
   const [noWords, setNoWords] = useState(false);
 
   const completeRef = useRef(onRoundComplete);
@@ -153,6 +155,17 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
     }
   };
 
+  // Günün akışında tur doğrudan Arapça boşluk yönüyle başlar; soru
+  // üretilemezse `start` açılış ekranına düşer.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (onContinue && !autoStarted.current) {
+      autoStarted.current = true;
+      void start('ar');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const choose = (option: string) => {
     if (selected != null) return;
     setSelected(option);
@@ -185,9 +198,6 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
           <Text style={styles.introTitle}>{t('context_title')}</Text>
           <Text style={styles.introBody}>{t('context_intro')}</Text>
         </View>
-
-        <Text style={styles.modeLabel}>{t('context_mode_label')}</Text>
-
         <Pressable
           onPress={() => start('ar')}
           style={({ pressed }) => [styles.modeCard, pressed && styles.pressed]}
@@ -197,7 +207,6 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
           </View>
           <View style={styles.modeMain}>
             <Text style={styles.modeTitle}>{t('context_mode_ar')}</Text>
-            <Text style={styles.modeNote}>{t('context_mode_ar_note')}</Text>
           </View>
           <Ionicons name="play-circle" size={26} color={colors.primary} />
         </Pressable>
@@ -211,33 +220,9 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
           </View>
           <View style={styles.modeMain}>
             <Text style={styles.modeTitle}>{t('context_mode_tr')}</Text>
-            <Text style={styles.modeNote}>{t('context_mode_tr_note')}</Text>
           </View>
           <Ionicons name="play-circle" size={26} color={colors.primary} />
         </Pressable>
-
-        <Card style={styles.methodCard}>
-          <View style={styles.methodRow}>
-            <View style={styles.methodStep}>
-              <Text style={styles.methodNumber}>1</Text>
-            </View>
-            <Text style={styles.methodText}>{t('context_how_1')}</Text>
-          </View>
-          <View style={styles.methodRow}>
-            <View style={styles.methodStep}>
-              <Text style={styles.methodNumber}>2</Text>
-            </View>
-            <Text style={styles.methodText}>{t('context_how_2')}</Text>
-          </View>
-          <View style={styles.methodRow}>
-            <View style={styles.methodStep}>
-              <Text style={styles.methodNumber}>3</Text>
-            </View>
-            <Text style={styles.methodText}>{t('context_how_3')}</Text>
-          </View>
-        </Card>
-
-        <Text style={styles.introNote}>{t('context_intro_note')}</Text>
         {noWords ? <Text style={styles.introNote}>{t('context_no_words')}</Text> : null}
       </ScrollView>
     );
@@ -259,7 +244,16 @@ export function ContextScreen({ settings, onClose, onRoundComplete }: Props) {
         </Text>
         <Text style={styles.introTitle}>{t('context_score', { n: score, total: items.length })}</Text>
         <Text style={styles.introBody}>{good ? t('context_summary_good') : t('context_summary_try')}</Text>
-        <Button label={t('context_again')} onPress={() => start(mode)} icon="refresh" style={styles.startButton} />
+        {onContinue ? (
+          <Button label={t('day_continue')} onPress={onContinue} icon="arrow-forward" style={styles.startButton} />
+        ) : null}
+        <Button
+          label={t('context_again')}
+          onPress={() => start(mode)}
+          icon="refresh"
+          variant={onContinue ? 'ghost' : 'primary'}
+          style={onContinue ? styles.secondaryButton : styles.startButton}
+        />
         <Button
           label={t('context_back')}
           onPress={() => {

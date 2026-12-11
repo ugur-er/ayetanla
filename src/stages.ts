@@ -8,10 +8,3 @@ export function stageLabelKey(stage: number): string {
   if (stage === 1500) return 'settings_stage_1500';
   return 'settings_stage_all';
 }
-
-/** Verilen kademeden sonraki durak (yoksa null). */
-export function nextStage(stage: number): number | null {
-  const index = STAGES.indexOf(stage);
-  if (index < 0) return STAGES.find((value) => value > stage) ?? null;
-  return STAGES[index + 1] ?? null;
-}

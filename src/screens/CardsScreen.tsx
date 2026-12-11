@@ -7,10 +7,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../i18n';
 import { FunctionFamilies } from '../components/FunctionFamily';
 import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
-import { ArabicText, ConfirmModal, EmptyState, Loading, Pill, isolateRtl } from '../components/ui';
+import { ArabicText, ConfirmModal, EmptyState, Loading, Pill, ProgressBar, isolateRtl } from '../components/ui';
 import {
   getCards,
   getLearned,
+  getStats,
+  getTierProgress,
   getMasteredFunctions,
   getMissed,
   markLearned,
@@ -58,18 +60,23 @@ export function CardsScreen({ asTab = false }: { asTab?: boolean } = {}) {
   const [detail, setDetail] = useState<DeckRow | null>(null);
   const [pendingRemove, setPendingRemove] = useState<CardRow | null>(null);
 
+  const [progress, setProgress] = useState<{ learned: number; tierLearned: number; tierTotal: number; coverage: number } | null>(null);
+
   const load = useCallback(async () => {
-    const [nextCards, nextLearned, nextMissed, nextFunctions] = await Promise.all([
+    const [nextCards, nextLearned, nextMissed, nextFunctions, tier, stats] = await Promise.all([
       getCards(db),
       getLearned(db),
       getMissed(db),
       getMasteredFunctions(db),
+      getTierProgress(db, settings.stage),
+      getStats(db, settings.dailyNew, settings.stage, new Date(), settings.lang),
     ]);
+    setProgress({ learned: stats.learned, tierLearned: tier.learned, tierTotal: tier.total, coverage: stats.reviewedCoverage });
     setCards(nextCards);
     setLearned(nextLearned);
     setMissed(nextMissed);
     setFunctions(nextFunctions);
-  }, [db]);
+  }, [db, settings.stage, settings.dailyNew, settings.lang]);
 
   useFocusEffect(
     useCallback(() => {
@@ -186,6 +193,28 @@ export function CardsScreen({ asTab = false }: { asTab?: boolean } = {}) {
           </Text>
         </View>
       </View>
+
+      {asTab && progress ? (
+        <View style={styles.progressCard}>
+          <View style={styles.progressRow}>
+            <Text style={styles.progressStat}>
+              {t('cards_progress_learned', { n: progress.learned })}
+            </Text>
+            <Text style={styles.progressStat}>
+              {t('cards_progress_coverage', {
+                n: progress.coverage.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: 1 }),
+              })}
+            </Text>
+          </View>
+          <View style={styles.progressRow}>
+            <Text style={styles.progressTier}>{t(stageLabelKey(settings.stage))}</Text>
+            <Text style={styles.progressTier}>
+              {progress.tierLearned} / {progress.tierTotal}
+            </Text>
+          </View>
+          <ProgressBar value={progress.tierTotal > 0 ? progress.tierLearned / progress.tierTotal : 0} />
+        </View>
+      ) : null}
 
       {functionsMode ? null : (
       <View style={styles.tabs}>
@@ -424,6 +453,28 @@ function meaningOf(card: DeckRow, lang: 'tr' | 'en'): string {
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
+    progressCard: {
+      marginHorizontal: spacing.lg,
+      marginTop: spacing.sm,
+      padding: spacing.lg,
+      gap: spacing.sm,
+      borderRadius: radius.lg,
+      backgroundColor: colors.surface,
+    },
+    progressRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    progressStat: {
+      fontSize: 15,
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    progressTier: {
+      fontSize: 13,
+      fontFamily: fonts.medium,
+      color: colors.textMuted,
+    },
     wordsEntry: {
       marginHorizontal: spacing.lg,
       marginTop: spacing.sm,

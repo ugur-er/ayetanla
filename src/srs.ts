@@ -1,6 +1,5 @@
 import { createEmptyCard, fsrs, Rating, State } from 'ts-fsrs';
 import type { Card, Grade } from 'ts-fsrs';
-import type { Lang } from './i18n';
 
 export { Rating, State };
 export type { Grade };
@@ -78,33 +77,6 @@ export function gradeCard(card: StoredCard, rating: Grade, now: Date = new Date(
   next.created_at = card.created_at;
   next.created_day = card.created_day;
   return { card: next, due: result.card.due };
-}
-
-/** Dört puanın vereceği aralıkları önizler (buton etiketleri için). */
-export function previewIntervals(card: StoredCard, now: Date, lang: Lang): Record<number, string> {
-  const out: Record<number, string> = {};
-  for (const rating of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[]) {
-    try {
-      const res = scheduler.next(toFsrs(card), now, rating);
-      out[rating] = formatInterval(res.card.due, now, lang);
-    } catch {
-      out[rating] = '—';
-    }
-  }
-  return out;
-}
-
-export function formatInterval(due: Date, now: Date, lang: Lang): string {
-  const minutes = Math.round((due.getTime() - now.getTime()) / 60000);
-  if (minutes <= 1) return lang === 'tr' ? '1 dk' : '1 min';
-  if (minutes < 60) return lang === 'tr' ? `${minutes} dk` : `${minutes} min`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return lang === 'tr' ? `${hours} sa` : `${hours} h`;
-  const days = Math.round(hours / 24);
-  if (days < 31) return lang === 'tr' ? `${days} gün` : `${days} d`;
-  const months = Math.round(days / 30);
-  if (months < 12) return lang === 'tr' ? `${months} ay` : `${months} mo`;
-  return lang === 'tr' ? `${(days / 365).toFixed(1)} yıl` : `${(days / 365).toFixed(1)} y`;
 }
 
 /** Bir takvim haftasında seriyi bozmadan kaçırılabilecek gün sayısı. */
