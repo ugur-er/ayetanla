@@ -1,0 +1,95 @@
+name: Android app test
+
+# Mağazaya yüklenecek AAB'yi (android-apk.yml -f target=play çıktısı) gerçek
+# Android emülatörüne kurar ve uçtan uca dener. Yeni bir şey derlemez,
+# yayınlamaz; imza anahtarına erişmez (APK'lar geçici test anahtarıyla imzalanır).
+#
+#   gh workflow run android-test.yml -f new_run=<çalıştırma no> -f old_run=<önceki>
+#
+# `android-test` dalına gönderilen her değişiklikte de varsayılan sürümlerle çalışır.
+on:
+  workflow_dispatch:
+    inputs:
+      new_run:
+        description: "Test edilecek AAB'nin çalıştırma numarası (run id)"
+        required: true
+      old_run:
+        description: "Güncelleme testi için önceki AAB'nin çalıştırma numarası"
+        required: true
+  push:
+    branches: [android-test]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-test
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # 35: kenardan kenara çizimi zorunlu kılan sürüm; 30: daha eski telefonlar
+        api: [35, 30]
+    env:
+      NEW_RUN: ${{ inputs.new_run || '48970266541' }}
+      OLD_RUN: ${{ inputs.old_run || '47900985988' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download store bundles
+        run: |
+          gh run download "$NEW_RUN" -D new
+          gh run download "$OLD_RUN" -D old
+          mv new/*/ayetanla.aab new.aab
+          mv old/*/ayetanla.aab old.aab
+          gh release download -R google/bundletool -p 'bundletool-all-*.jar' -O bundletool.jar
+          ls -lh *.aab bundletool.jar
+
+      - name: Build installable APKs (throwaway test key)
+        run: |
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test \
+            -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Test"
+          for v in new old; do
+            java -jar bundletool.jar build-apks --bundle=$v.aab --output=$v.apks \
+              --ks=test.jks --ks-pass=pass:android --ks-key-alias=test --key-pass=pass:android
+          done
+
+      - name: Run app tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: python3 scripts/android-test/run.py --new new.apks --old old.apks --aab new.aab --bundletool bundletool.jar --out result
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-api${{ matrix.api }}
+          path: result
+          retention-days: 14
+          if-no-files-found: ignore
