@@ -155,6 +155,32 @@ class App:
             self.swipe_up()
         raise Failure(f"kaydırınca da bulunamadı: {' / '.join(texts)}")
 
+    def home(self):
+        """Uygulamayı baştan açar, gerekirse tanıtımı geçer; Bugün ekranında bırakır."""
+        self.stop()
+        self.launch()
+        n = self.wait("Skip", "Geç", "Today", "Bugün", timeout=150)
+        if clean(n.text) in ("skip", "geç"):
+            self.tap_node(n, 2)
+            self.wait("Today", "Bugün", timeout=60)
+
+    def system_locale(self, locale):
+        """Telefonun dilini değiştirir (root'lu emülatör gerekir) ve arayüzü yeniden başlatır."""
+        adb("root")
+        time.sleep(3)
+        adb("wait-for-device", timeout=60)
+        sh(f"setprop persist.sys.locale {locale}; setprop sys.boot_completed 0; stop; start")
+        end = time.time() + 180
+        while time.time() < end:
+            if sh("getprop sys.boot_completed").strip() == "1":
+                break
+            time.sleep(2)
+        else:
+            raise Failure("emülatör dil değişiminden sonra açılmadı")
+        time.sleep(12)
+        sh("wm dismiss-keyguard; input keyevent 82")
+        time.sleep(2)
+
     def back(self):
         sh("input keyevent 4")
         time.sleep(1.2)
@@ -389,6 +415,7 @@ class Suite:
     # --- 6. Diğer ekranlar
     def other_screens(self):
         a = self.app
+        a.home()
         a.tab("Practice")
         a.wait("What would you like to practise?")
         a.shot("pratik")
@@ -407,9 +434,13 @@ class Suite:
         a.wait("Cards ·", exact=False)
         a.shot("kartlarim")
         a.tap("All words")
-        a.wait("Add")
+        a.wait("Search words")
+        # Listenin başı edatlar ve eklenmiş kelimelerdir; eklenebilen ilkine in
+        add = a.scroll_to("Add")
         a.shot("tum-kelimeler")
+        a.tap_node(add, 1.5)
         a.back()
+        a.wait("Cards · 11", timeout=30)
         a.tab("Read")
         a.tap("The Cow", timeout=40)
         time.sleep(3)
@@ -420,7 +451,7 @@ class Suite:
     # --- 7. Ayarlar: gece teması ve Türkçe
     def settings(self):
         a = self.app
-        a.launch()
+        a.home()
         a.tab("Settings")
         a.tap("Dark")
         a.shot("ayarlar-gece")
@@ -435,12 +466,15 @@ class Suite:
     def turkish_phone(self):
         a = self.app
         a.stop()
+        a.system_locale("tr-TR")
+        locale = sh("getprop persist.sys.locale").strip()
         sh(f"pm clear {PKG}")
-        sh(f"cmd locale set-app-locales {PKG} --locales tr-TR")
         a.launch()
-        a.wait("En sık geçen kelimelerle başla", timeout=150)
+        n = a.wait("En sık geçen kelimelerle başla", "Start with the most frequent words", timeout=150)
         a.shot("turkce-telefon-tanitim")
-        return "Türkçe telefonda Türkçe açıldı"
+        if "start" in clean(n.text):
+            raise Failure(f"telefon dili {locale} iken uygulama İngilizce açıldı")
+        return f"telefon dili {locale}: uygulama Türkçe açıldı"
 
     # --- 9. Küçük ekran + büyük yazı: düğmeler ekranda kalmalı
     def small_screen(self):
@@ -452,6 +486,7 @@ class Suite:
         time.sleep(3)
         a.refresh_size()
         try:
+            sh(f"pm clear {PKG}")
             a.launch()
             for title in ("En sık geçen kelimelerle başla", "Kelimeyi âyette gör"):
                 a.wait(title, timeout=90)
@@ -486,7 +521,7 @@ class Suite:
         sh(f"cmd overlay enable {overlay}")
         time.sleep(4)
         try:
-            a.launch()
+            a.home()
             brand = a.wait("Ayetanla", timeout=60)
             heights = [int(x) for x in re.findall(r"type=statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]", sh("dumpsys window"))]
             bar = max(heights) if heights else 0
@@ -501,7 +536,7 @@ class Suite:
     # --- 11. Rastgele kullanım (Google'ın ön yayın robotuna benzer)
     def monkey(self):
         a = self.app
-        a.launch()
+        a.home()
         out = sh(f"monkey -p {PKG} -s 42 --throttle 120 --pct-syskeys 0 --pct-anyevent 0 -v 4000", timeout=900)
         if "CRASH" in out or "NOT RESPONDING" in out:
             raise Failure("rastgele kullanımda çöktü: " + out[-600:])
