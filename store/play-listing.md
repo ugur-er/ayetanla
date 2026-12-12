@@ -6,9 +6,9 @@ Play Console'a girilecek metinler ve formların cevapları. Görseller bu klasö
 |---|---|---|
 | `play-icon-512.png` | Uygulama simgesi | 512×512 PNG |
 | `play-feature-graphic.png` | Öne çıkan grafik | 1024×500 PNG (saydamlık yok) |
-| `screenshots/*.png` | Telefon ekran görüntüleri (6 adet; Play en az 2 istiyor) | 800×1600 PNG (1:2) |
+| `screenshots/*.png` | Telefon ekran görüntüleri (6 adet; Play en az 2 istiyor) | 1080×2160 PNG (1:2) |
 
-Simge ve öne çıkan grafik `AYETANLA_STORE_DIR=store swift scripts/render-icons.swift assets` ile yeniden üretilir. Ekran görüntüleri web sürümünden gece modunda alındı (Bugün, kart, Bağlam, Oku, Tüm kelimeler, Kök ailesi); gerçek telefondan alınanlarla değiştirmek istersen aynı adlarla üzerine kaydet.
+Simge ve öne çıkan grafik `AYETANLA_STORE_DIR=store swift scripts/render-icons.swift assets` ile yeniden üretilir. Ekran görüntüleri (Bugün, kart, Âyette bul, Pratik, Oku, Kartlarım) web sürümünden gündüz temasında ve Türkçe alınır: `npx expo start --web --port 8081` açıkken `node scripts/store-shots.mjs store/screenshots`.
 
 ## Temel bilgiler
 
@@ -31,36 +31,44 @@ Simge ve öne çıkan grafik `AYETANLA_STORE_DIR=store swift scripts/render-icon
 
 **Tam açıklama** (en fazla 4000 karakter):
 
-> Ayetanla, Kur'an'ı okuyabilen ama okuduğunu anlamayanlar için bir kelime öğrenme uygulamasıdır. Kur'an'da en çok geçen kelimelerden başlarsın: ilk 100 kelime metnin büyük kısmını kapsar. Her gün birkaç kelimeyle, okuduğun âyetler yavaş yavaş anlam kazanır.
+> Kur'an'ı okuyabiliyor ama okuduğunu anlamıyor musun? Ayetanla, Kur'an'da en sık geçen kelimeleri sana her gün birkaç dakikada öğretir. En sık geçen 100 kelime, metnin yarıdan fazlasını oluşturur; oradan başlarsın.
 >
-> NASIL ÇALIŞIR
-> • Günlük görev: tekrarı gelen kartlar, günlük hedefin kadar yeni kelime ve kısa bir pekiştirme turu.
-> • Akıllı tekrar: her kelime, unutmaya başlayacağın zamanda yeniden karşına çıkar.
-> • Gerçek âyetlerle öğren: her kelime geçtiği bir âyetle birlikte gelir; Arapçadaki kelime ve mealdeki karşılığı kalın gösterilir.
+> TEK DÜĞMEYLE GÜNLÜK ÇALIŞMA
+> • Uygulamayı aç, "Başla"ya bas: tekrarın, yeni kelimelerin ve kısa bir âyet turu sırayla gelir.
+> • Kartta kelimeyi gör, anlamını hatırla, "Bildim" ya da "Bilemedim" de. Gerisini Ayetanla ayarlar.
+> • Her kelime, unutmaya başlayacağın zamanda yeniden karşına çıkar.
+> • Günde kaç yeni kelime öğreneceğini sen seçersin.
 >
-> ÖĞRENME YÖNTEMLERİ
-> • Kartlar: kelimeyi gör, anlamını hatırla, ne kadar iyi bildiğini işaretle.
-> • Bağlamdan Bul: gerçek bir âyetteki boşluğu doğru Arapça kelimeyle ya da mealdeki Türkçe karşılıkla tamamla.
-> • Kök Ailesi: aynı kökten gelen kelimeleri birlikte öğren, hiç görmediğin kelimeleri bile çözmeye başla.
-> • Edatlar ve Zamirler: tek anlamı olmayan küçük kelimelerin âyetteki işlevini seç; zamirlerin ve edatların bütün biçimlerini tabloda gör.
+> KELİMEYİ ÂYETTE ÖĞREN
+> • Her kelime, geçtiği gerçek bir âyet ve mealiyle birlikte gelir.
+> • Kelime âyette, karşılığı da çoğunlukla mealde vurgulanır; anlamını yerinde görürsün.
+>
+> PRATİK YAP
+> • Âyette bul: âyetteki ya da mealdeki boşluğu doğru kelimeyle doldur.
+> • Kök ailesi: aynı kökten gelen kelimeleri birlikte öğren.
+> • Edatlar: küçük kelimelerin ve zamirlerin âyetteki görevini öğren.
 > • Quiz: öğrendiklerini hızlıca sına.
+> • Türkçeden tanıdıklar: kitap, kalp, cennet gibi zaten bildiğin kelimeleri işaretle, bir adım önde başla.
 >
-> OKU VE TAKİP ET
-> • Sûre sûre oku; her kelimenin altında kelime kelime anlamı.
-> • Okurken bilmediğin kelimeyi tek dokunuşla kartlarına ekle.
-> • Tüm kelimeler listesinden seçtiğin seviyedeki (ilk 100, 500, 1.500 ya da tamamı) kelimeleri gör ve kartlarına ekle.
-> • Kademe yolu: kaç kelime öğrendiğini ve Kur'an metninin ne kadarını anlayabildiğini gör.
+> OKU
+> • İstediğin sûreyi Arapça metni ve mealiyle oku.
+> • Bilmediğin kelimeye dokun: anlamını gör, tek dokunuşla kartlarına ekle.
+> • Dilersen kelime kelime karşılıkları âyetin altında aç.
+>
+> İLERLEMENİ GÖR
+> • Kaç kelimeye başladığını, kaçını öğrendiğini ve bunların Kur'an metninin ne kadarını karşıladığını ana sayfada gör.
+> • İlk 100 kelimeyle başla; hazır olunca 500'e, 1.500'e ya da tüm kelimelere geç.
 >
 > KUR'AN YAZISI
-> • Varsayılan olarak Türkiye'de basılan mushafların imlâsı ve Muhammet Abay'ın Abay hattı.
+> • Varsayılan yazı, Türkiye'de basılan mushafların imlâsı ve Muhammet Abay'ın Abay hattıdır.
 > • İstersen "Bilgisayar hattı"na (Osmanî imlâ) geçebilirsin.
 >
-> GİZLİLİK
-> • Hesap yok, reklam yok, takip yok. İlerlemen yalnızca kendi cihazında saklanır.
+> ÜCRETSİZ VE SADE
+> • Reklam yok, hesap yok, takip yok. İlerlemen yalnızca kendi cihazında saklanır.
 > • İnternetsiz çalışır; bütün içerik uygulamayla birlikte gelir.
-> • Gece modu, Türkçe ve İngilizce arayüz.
+> • Gündüz ve gece görünümü, Türkçe ve İngilizce arayüz.
 >
-> Kaynaklar: Tanzil Project, Diyanet Kur'an Platformu metni, Abay Quran Text ve Abay hattı (Muhammet Abay), Türkiye Diyanet Vakfı meali, Saheeh International, Quranic Arabic Corpus, QuranicWords, Greentech Apps Foundation, quran.com. Ayrıntılar uygulamadaki Ayarlar > Kaynaklar bölümünde.
+> Kaynaklar: Tanzil Project, Diyanet Kur'an Platformu metni, Abay Quran Text ve Abay hattı (Muhammet Abay), Türkiye Diyanet Vakfı meali, Saheeh International, Quranic Arabic Corpus, QuranicWords, Greentech Apps Foundation, quran.com, Vikisözlük. Ayrıntılar uygulamadaki Ayarlar > Kaynaklar bölümünde.
 
 ## English (en-US)
 
@@ -70,30 +78,37 @@ Simge ve öne çıkan grafik `AYETANLA_STORE_DIR=store swift scripts/render-icon
 
 **Full description:**
 
-> Ayetanla is a vocabulary app for people who can read the Quran but don't yet understand it. You start with the words that appear most often: the first 100 words cover a large part of the text. A few words a day, and the verses you read slowly start to make sense.
+> Can you read the Quran but not understand it yet? Ayetanla teaches you its most frequent words in a few minutes a day. The 100 most frequent words make up more than half of the text, and that is where you start.
 >
-> HOW IT WORKS
-> • Daily quest: due reviews, new words up to your daily goal and a short practice round.
-> • Spaced repetition: each word comes back just as you are about to forget it.
-> • Learn from real verses: every word comes with a verse where it appears, with the word and its translation highlighted.
+> ONE BUTTON A DAY
+> • Open the app and press Start: your reviews, new words and a short verse round follow in order.
+> • See the word, recall its meaning, then choose whether you knew it or not. Ayetanla handles the rest.
+> • Each word comes back just as you are about to forget it.
+> • You choose how many new words to learn each day.
 >
-> WAYS TO LEARN
-> • Cards: see the word, recall its meaning, rate how well you knew it.
-> • Context: fill the blank in a real verse with the right Arabic word or its translation.
-> • Root families: learn words from the same root together and start working out words you have never seen.
-> • Particles and pronouns: choose the role of small words that have no single meaning, and see all of their forms in a table.
+> LEARN WORDS IN VERSES
+> • Every word comes with a real verse and its translation.
+> • The word is highlighted in the verse and, in most cases, in the translation too.
+>
+> PRACTICE
+> • Find in the verse: fill the blank in the verse or in its translation.
+> • Root family: learn words from the same root together.
+> • Particles: learn what small words and pronouns do in a verse.
 > • Quiz: quickly test what you have learned.
 >
-> READ AND TRACK
-> • Read surah by surah with word-by-word meanings.
-> • Add an unknown word to your cards with one tap while reading.
-> • Browse every word of your level (first 100, 500, 1,500 or all) and add them to your cards.
-> • Stage path: see how many words you know and how much of the Quran you can understand.
+> READ
+> • Read any surah with its Arabic text and translation.
+> • Tap a word to see its meaning and add it to your cards.
+> • Turn on word-by-word meanings whenever you want them.
 >
-> PRIVACY
-> • No account, no ads, no tracking. Your progress stays on your device.
+> SEE YOUR PROGRESS
+> • See how many words you have started and learned, and how much of the Quran's text they cover.
+> • Start with the first 100 words, then move on to 500, 1,500 or all of them.
+>
+> FREE AND SIMPLE
+> • No ads, no account, no tracking. Your progress stays on your device.
 > • Works offline; all content ships with the app.
-> • Dark mode, Turkish and English interface.
+> • Light and dark mode, Turkish and English interface.
 
 ## Uygulama içeriği formları (Play Console > Politika > Uygulama içeriği)
 
