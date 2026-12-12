@@ -24,6 +24,7 @@ import time
 import traceback
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 
 PKG = "app.ayetanla.quran"
 ALLOWED_PERMISSIONS = {
@@ -90,6 +91,7 @@ class App:
     def __init__(self, out):
         self.out = out
         self.shots = 0
+        sh("settings put global hide_error_dialogs 1")
         size = re.findall(r"(\d+)x(\d+)", sh("wm size"))
         self.w, self.h = map(int, size[-1]) if size else (1080, 2400)
 
@@ -101,6 +103,13 @@ class App:
             sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
             nodes = parse_dump(sh("cat /sdcard/ui.xml"))
             if nodes is not None:
+                # Emülatörün kendi uygulamaları donarsa çıkan uyarıyı kapat
+                wait = next((n for n in nodes if clean(n.text) == "wait"), None)
+                stuck = next((n for n in nodes if "isn't responding" in clean(n.text)), None)
+                if stuck and "ayetanla" not in clean(stuck.text) and wait:
+                    sh("input tap %d %d" % wait.center)
+                    time.sleep(2)
+                    continue
                 return nodes
             time.sleep(1)
         raise Failure("ekran okunamadı (uiautomator)")
@@ -159,10 +168,10 @@ class App:
         """Uygulamayı baştan açar, gerekirse tanıtımı geçer; Bugün ekranında bırakır."""
         self.stop()
         self.launch()
-        n = self.wait("Skip", "Geç", "Today", "Bugün", timeout=150)
+        n = self.wait("Skip", "Geç", "Today", "Bugün", "Continue reading", "Okumaya devam", timeout=150)
         if clean(n.text) in ("skip", "geç"):
             self.tap_node(n, 2)
-            self.wait("Today", "Bugün", timeout=60)
+            self.wait("Today", "Bugün", "Continue reading", "Okumaya devam", timeout=60)
 
     def system_locale(self, locale):
         """Telefonun dilini değiştirir (root'lu emülatör gerekir) ve arayüzü yeniden başlatır."""
@@ -201,6 +210,54 @@ class App:
         if not cands:
             raise Failure(f"sekme yok: {name}")
         self.tap_node(max(cands, key=lambda n: n.center[1]), 1.5)
+
+
+# ---------------------------------------------------------------- piksel okuma
+
+def png_rows(data):
+    """8 bit RGB/RGBA PNG'yi (screencap çıktısı) satırlara açar: (bpp, satırlar)."""
+    pos, idat = 8, b""
+    width = bpp = 0
+    while pos < len(data):
+        size, kind = struct.unpack_from(">I4s", data, pos)
+        body = data[pos + 8:pos + 8 + size]
+        if kind == b"IHDR":
+            width, _, _, color = struct.unpack_from(">IIBB", body)
+            bpp = {2: 3, 6: 4}[color]
+        elif kind == b"IDAT":
+            idat += body
+        pos += size + 12
+    raw, stride, prev, rows = zlib.decompress(idat), width * bpp, bytearray(width * bpp), []
+    for at in range(0, len(raw), stride + 1):
+        f, line = raw[at], bytearray(raw[at + 1:at + 1 + stride])
+        if f == 1:
+            for i in range(bpp, stride):
+                line[i] = (line[i] + line[i - bpp]) & 255
+        elif f == 2:
+            line = bytearray((a + b) & 255 for a, b in zip(line, prev))
+        elif f == 3:
+            for i in range(stride):
+                line[i] = (line[i] + (((line[i - bpp] if i >= bpp else 0) + prev[i]) >> 1)) & 255
+        elif f == 4:
+            for i in range(stride):
+                a, b, c = (line[i - bpp] if i >= bpp else 0), prev[i], (prev[i - bpp] if i >= bpp else 0)
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(line)
+        prev = line
+    return bpp, rows
+
+
+def strip_contrast(png, top, bottom):
+    """Ekranın [top, bottom) şeridindeki en açık ve en koyu renk arasındaki kontrast."""
+    def lum(px):
+        c = [v / 255 for v in px]
+        c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    bpp, rows = png_rows(png)
+    seen = {bytes(row[i:i + 3]) for row in rows[top:bottom:2] for i in range(0, len(row), bpp * 2)}
+    lums = [lum(px) for px in seen]
+    return (max(lums) + 0.05) / (min(lums) + 0.05)
 
 
 # ---------------------------------------------------------------- cihazsız denetim
@@ -533,6 +590,29 @@ class Suite:
             time.sleep(3)
         return f"başlık {brand.y1}px'te, durum çubuğu {bar}px"
 
+    # --- 10b. Üç düğmeli gezinme çubuğu iki temada da görünmeli
+    def navigation_buttons(self):
+        a = self.app
+        sh("cmd overlay enable com.android.internal.systemui.navbar.threebutton")
+        time.sleep(4)
+        a.home()
+        found = []
+        for names, label in ((("Light", "Gündüz"), "gunduz"), (("Dark", "Gece"), "gece")):
+            a.tab("Ayarlar")
+            a.tap(*names)
+            time.sleep(1.5)
+            a.tab("Bugün")
+            time.sleep(1)
+            a.shot(f"gezinme-dugmeleri-{label}")
+            png = adb("exec-out", "screencap", "-p", binary=True)
+            density = int(re.findall(r"(\d+)", sh("wm density"))[-1])
+            # Çubuk 48 dp; üst kenarındaki sekme yazılarını dışarıda bırak
+            ratio = strip_contrast(png, a.h - int(40 * density / 160), a.h - int(6 * density / 160))
+            found.append(f"{label} {ratio:.1f}")
+            if ratio < 3:
+                raise Failure(f"{label} temasında gezinme düğmeleri seçilmiyor (kontrast {ratio:.1f}, en az 3)")
+        return "kontrast: " + ", ".join(found)
+
     # --- 11. Rastgele kullanım (Google'ın ön yayın robotuna benzer)
     def monkey(self):
         a = self.app
@@ -607,6 +687,7 @@ class Suite:
         self.run("Türkçe telefonda ilk açılış", self.turkish_phone)
         self.run("Küçük ekran, büyük yazı", self.small_screen)
         self.run("Kamera çentiği", self.cutout)
+        self.run("Gezinme düğmeleri", self.navigation_buttons)
         self.run("Rastgele kullanım", self.monkey)
         self.run("Mağaza şartları", self.store_rules)
         self.run("Açılış süresi ve bellek", self.performance)

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Lang } from '../i18n';
 import { fonts, makeStyles, radius, spacing } from '../theme';
 import { ArabicText } from './ui';
@@ -9,17 +9,24 @@ import { ArabicText } from './ui';
  * çizilir; böylece gece/gündüz temasında ve iki dilde net kalır.
  */
 
+/** Resim alanı; kısa ekranda küçülür ki altındaki metin kesilmesin. */
+function Stage({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
+  const { height } = useWindowDimensions();
+  return <View style={[styles.stage, height < 700 && styles.stageShort]}>{children}</View>;
+}
+
 /** 1. sayfa: üst üste duran kelime kartları. */
 export function CardsArt({ lang }: { lang: Lang }) {
   const styles = useStyles();
   return (
-    <View style={styles.stage}>
+    <Stage>
       <View style={[styles.card, styles.cardBack]} />
       <View style={[styles.card, styles.cardFront]}>
         <ArabicText style={styles.cardArabic}>قَالَ</ArabicText>
         <Text style={styles.cardMeaning}>{lang === 'tr' ? 'demek' : 'to say'}</Text>
       </View>
-    </View>
+    </Stage>
   );
 }
 
@@ -31,7 +38,7 @@ export function VerseArt({ lang }: { lang: Lang }) {
       ? { before: 'Din ', word: 'gününün', after: ' mâlikidir.' }
       : { before: 'Sovereign of the ', word: 'Day', after: ' of Recompense.' };
   return (
-    <View style={styles.stage}>
+    <Stage>
       <View style={styles.verse}>
         <ArabicText style={styles.verseArabic}>
           مَالِكِ <Text style={styles.verseWord}>يَوْمِ</Text> الدِّينِ
@@ -42,7 +49,7 @@ export function VerseArt({ lang }: { lang: Lang }) {
           {meal.after}
         </Text>
       </View>
-    </View>
+    </Stage>
   );
 }
 
@@ -50,14 +57,14 @@ export function VerseArt({ lang }: { lang: Lang }) {
 export function StreakArt() {
   const styles = useStyles();
   return (
-    <View style={styles.stage}>
+    <Stage>
       <Text style={styles.flame}>🔥</Text>
       <View style={styles.week}>
         {[0, 1, 2, 3, 4, 5, 6].map((day) => (
           <View key={day} style={[styles.day, day < 5 && styles.dayDone]} />
         ))}
       </View>
-    </View>
+    </Stage>
   );
 }
 
@@ -70,6 +77,9 @@ const useStyles = makeStyles((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
+    },
+    stageShort: {
+      height: 168,
     },
     card: {
       position: 'absolute',

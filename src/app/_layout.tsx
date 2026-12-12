@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { NavigationBar } from 'expo-navigation-bar';
 import { SQLiteProvider, deleteDatabaseAsync, openDatabaseAsync, useSQLiteContext } from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -489,10 +490,20 @@ export default function RootLayout() {
   );
 }
 
-/** Durum çubuğu simgeleri temanın tersi renkte olur. */
-function ThemedStatusBar() {
+/**
+ * Durum çubuğu simgeleri ve Android'in üç düğmeli gezinme çubuğu (geri, ana
+ * ekran, son uygulamalar) temanın tersi renkte olur. Gezinme çubuğu ayrıca
+ * ayarlanmazsa gündüz temasında beyaz zeminde beyaz kalıyordu.
+ */
+function ThemedSystemBars() {
   const { scheme } = useTheme();
-  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
+  const style = scheme === 'dark' ? 'light' : 'dark';
+  return (
+    <>
+      <StatusBar style={style} />
+      {Platform.OS === 'android' ? <NavigationBar style={style} /> : null}
+    </>
+  );
 }
 
 function ThemedRoot() {
@@ -511,7 +522,7 @@ function ThemedRoot() {
   if (!fontsLoaded && !fontError) {
     return (
       <SafeAreaProvider>
-        <ThemedStatusBar />
+        <ThemedSystemBars />
         <BootScreen />
       </SafeAreaProvider>
     );
@@ -519,7 +530,7 @@ function ThemedRoot() {
 
   return (
     <SafeAreaProvider>
-      <ThemedStatusBar />
+      <ThemedSystemBars />
       <ErrorBoundary>
         <ContentGate>
           <Suspense fallback={<BootScreen />}>
