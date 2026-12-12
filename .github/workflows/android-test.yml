@@ -37,7 +37,7 @@ jobs:
         # 35: kenardan kenara çizimi zorunlu kılan sürüm; 30: daha eski telefonlar
         api: [35, 30]
     env:
-      NEW_RUN: ${{ inputs.new_run || '48970266541' }}
+      NEW_RUN: ${{ inputs.new_run || '48987469871' }}
       OLD_RUN: ${{ inputs.old_run || '47900985988' }}
       GH_TOKEN: ${{ github.token }}
     steps:
