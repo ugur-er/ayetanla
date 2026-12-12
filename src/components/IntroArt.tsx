@@ -23,7 +23,7 @@ export function CardsArt({ lang }: { lang: Lang }) {
   );
 }
 
-/** 2. sayfa: Arapçası yeşil, mealdeki karşılığı kalın bir âyet (1:4). */
+/** 2. sayfa: Arapçası renkli, mealdeki karşılığı kalın bir âyet (1:4). */
 export function VerseArt({ lang }: { lang: Lang }) {
   const styles = useStyles();
   const meal =

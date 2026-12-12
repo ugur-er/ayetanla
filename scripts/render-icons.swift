@@ -1,7 +1,7 @@
 // Ayetanla simgelerini üretir (K1 · Elif ve halka).
 //
 // Tasarım 170 birimlik bir karede tanımlıdır (merkez 0,0): üç parçalı halka
-// (yeşil, mavi, altın), halkayı kesen krem elif sapı ve üstünde altın üstün.
+// (açık mavi, mavi, sarı), halkayı kesen beyaz elif sapı ve üstünde sarı üstün.
 // macOS'un CoreGraphics'i ile çizilir; ek bağımlılık gerekmez.
 //
 // Kullanım: swift scripts/render-icons.swift assets
@@ -25,12 +25,13 @@ func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     ])!
 }
 
-let BLACK = rgb(0x000000)
-let GREEN = rgb(0x8CCB7C)
-let BLUE = rgb(0x9CC3EA)
-let GOLD = rgb(0xE3B56A)
-let CREAM = rgb(0xECEBE6)
-let SPLASH_LIGHT = rgb(0xF6F6F3)
+/// Lacivert zemin (uygulamanın gece zemini; app.json'daki simge zeminiyle aynı)
+let BACKGROUND = rgb(0x0E1526)
+let BLUE = rgb(0x7FAAFF)
+let DEEP_BLUE = rgb(0x3F73E8)
+let YELLOW = rgb(0xFFCB57)
+let LIGHT = rgb(0xF5F8FF)
+let SPLASH_LIGHT = rgb(0xF5F8FF)
 
 /// İşaret: 170 birimlik karede, merkez (0,0). `ctx` y aşağı doğru olacak şekilde çevrilmiş olmalı.
 func drawMark(_ ctx: CGContext, cx: CGFloat, cy: CGFloat, unit: CGFloat) {
@@ -45,9 +46,9 @@ func drawMark(_ ctx: CGContext, cx: CGFloat, cy: CGFloat, unit: CGFloat) {
   let deg = CGFloat.pi / 180
   let sweep = (55.0 / 30.0)  // radyan: 55 birim yay
   let segments: [(CGColor, CGFloat)] = [
-    (GREEN, -90 * deg),
-    (BLUE, -90 * deg + 63.0 / 30.0),
-    (GOLD, -90 * deg + 126.0 / 30.0),
+    (BLUE, -90 * deg),
+    (DEEP_BLUE, -90 * deg + 63.0 / 30.0),
+    (YELLOW, -90 * deg + 126.0 / 30.0),
   ]
   for (color, start) in segments {
     ctx.setStrokeColor(color)
@@ -56,13 +57,13 @@ func drawMark(_ ctx: CGContext, cx: CGFloat, cy: CGFloat, unit: CGFloat) {
     ctx.strokePath()
   }
 
-  // Elif sapı: dolgu, sonra halkayı kesen siyah kenar (SVG'deki gibi).
+  // Elif sapı: dolgu, sonra halkayı kesen zemin renginde kenar.
   let stem = CGPath(roundedRect: CGRect(x: 21, y: -53, width: 20, height: 108), cornerWidth: 10, cornerHeight: 10, transform: nil)
   ctx.addPath(stem)
-  ctx.setFillColor(CREAM)
+  ctx.setFillColor(LIGHT)
   ctx.fillPath()
   ctx.addPath(stem)
-  ctx.setStrokeColor(BLACK)
+  ctx.setStrokeColor(BACKGROUND)
   ctx.setLineWidth(7)
   ctx.strokePath()
 
@@ -71,7 +72,7 @@ func drawMark(_ ctx: CGContext, cx: CGFloat, cy: CGFloat, unit: CGFloat) {
   ctx.translateBy(x: 9, y: -63.5)
   ctx.rotate(by: -25 * deg)
   ctx.addPath(CGPath(roundedRect: CGRect(x: -14, y: -4.5, width: 28, height: 9), cornerWidth: 4.5, cornerHeight: 4.5, transform: nil))
-  ctx.setFillColor(GOLD)
+  ctx.setFillColor(YELLOW)
   ctx.fillPath()
   ctx.restoreGState()
 
@@ -101,13 +102,13 @@ func roundedTile(_ ctx: CGContext, _ s: CGFloat, inset: CGFloat) {
   let rect = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
   let r = rect.width * (38.0 / 170.0)
   ctx.addPath(CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil))
-  ctx.setFillColor(BLACK)
+  ctx.setFillColor(BACKGROUND)
   ctx.fillPath()
 }
 
 // 1) Ana simge (iOS, web, eski Android): siyah, tam kare; köşeleri sistem keser.
 render("icon.png", size: 1024) { ctx, s in
-  ctx.setFillColor(BLACK)
+  ctx.setFillColor(BACKGROUND)
   ctx.fill(CGRect(x: 0, y: 0, width: s, height: s))
   drawMark(ctx, cx: s / 2, cy: s / 2, unit: s / 170)
 }
@@ -146,7 +147,7 @@ if CommandLine.arguments.count > 2 {
   let d = s * 0.9
   ctx.addEllipse(in: CGRect(x: (s - d) / 2, y: (s - d) / 2, width: d, height: d))
   ctx.clip()
-  ctx.setFillColor(BLACK)
+  ctx.setFillColor(BACKGROUND)
   ctx.fill(CGRect(x: 0, y: 0, width: s, height: s))
   drawMark(ctx, cx: s / 2, cy: s / 2, unit: d / 170)
   let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
@@ -167,10 +168,10 @@ if let storeDir = ProcessInfo.processInfo.environment["AYETANLA_STORE_DIR"] {
     print("yazıldı:", url.path)
   }
 
-  // Uygulamanın yazı tipleri (Montserrat başlık, IBM Plex Mono metin).
+  // Uygulamanın yazı tipleri (Montserrat başlık, Inter metin).
   for path in [
     "node_modules/@expo-google-fonts/montserrat/800ExtraBold/Montserrat_800ExtraBold.ttf",
-    "node_modules/@expo-google-fonts/ibm-plex-mono/500Medium/IBMPlexMono_500Medium.ttf",
+    "node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
   ] {
     var error: Unmanaged<CFError>?
     if !CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: path) as CFURL, .process, &error) {
@@ -193,20 +194,20 @@ if let storeDir = ProcessInfo.processInfo.environment["AYETANLA_STORE_DIR"] {
     ctx.restoreGState()
   }
 
-  // 512×512 simge: siyah tam kare (Play köşeleri kendisi yuvarlar).
+  // 512×512 simge: koyu tam kare (Play köşeleri kendisi yuvarlar).
   let iconSize = 512
   let icon = CGContext(data: nil, width: iconSize, height: iconSize, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
   icon.translateBy(x: 0, y: CGFloat(iconSize))
   icon.scaleBy(x: 1, y: -1)
-  icon.setFillColor(BLACK)
+  icon.setFillColor(BACKGROUND)
   icon.fill(CGRect(x: 0, y: 0, width: iconSize, height: iconSize))
   drawMark(icon, cx: CGFloat(iconSize) / 2, cy: CGFloat(iconSize) / 2, unit: CGFloat(iconSize) / 170)
   writePNG(icon, "play-icon-512.png")
 
-  // 1024×500 tanıtım görseli: simgeyle aynı siyah zemin, solda işaret, sağda ad ve slogan.
+  // 1024×500 tanıtım görseli: simgeyle aynı koyu zemin, solda işaret, sağda ad ve slogan.
   let W = 1024, H = 500
   let banner = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-  banner.setFillColor(BLACK)
+  banner.setFillColor(BACKGROUND)
   banner.fill(CGRect(x: 0, y: 0, width: W, height: H))
   banner.saveGState()
   banner.translateBy(x: 0, y: CGFloat(H))
@@ -214,8 +215,8 @@ if let storeDir = ProcessInfo.processInfo.environment["AYETANLA_STORE_DIR"] {
   drawMark(banner, cx: 250, cy: 250, unit: 300 / 170)
   banner.restoreGState()
   let h = CGFloat(H)
-  drawText(banner, "Ayetanla", font: "Montserrat-ExtraBold", size: 92, color: CREAM, x: 456, baseline: 232, height: h)
-  drawText(banner, "Okuyabildiğin âyetleri", font: "IBMPlexMono-Medium", size: 30, color: rgb(0xA7A298), x: 460, baseline: 300, height: h)
-  drawText(banner, "artık anla", font: "IBMPlexMono-Medium", size: 30, color: GREEN, x: 460, baseline: 344, height: h)
+  drawText(banner, "Ayetanla", font: "Montserrat-ExtraBold", size: 92, color: LIGHT, x: 456, baseline: 232, height: h)
+  drawText(banner, "Okuyabildiğin âyetleri", font: "Inter-Medium", size: 30, color: rgb(0xA3B1CF), x: 460, baseline: 300, height: h)
+  drawText(banner, "artık anla", font: "Inter-Medium", size: 30, color: BLUE, x: 460, baseline: 344, height: h)
   writePNG(banner, "play-feature-graphic.png")
 }

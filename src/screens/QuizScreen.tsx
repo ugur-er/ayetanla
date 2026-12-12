@@ -718,7 +718,7 @@ const useStyles = makeStyles((colors) =>
       opacity: 0.8,
     },
     optionCorrect: {
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.successSoft,
       borderColor: colors.successBorder,
     },
     optionWrong: {
@@ -732,7 +732,7 @@ const useStyles = makeStyles((colors) =>
       color: colors.text,
     },
     optionTextCorrect: {
-      color: colors.primary,
+      color: colors.success,
     },
     optionTextWrong: {
       color: colors.danger,

@@ -1,88 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
+import { darkColors, lightColors, type Palette } from './palette';
 
-/**
- * Renkler: beyaz zemin, siyaha yakın yazı, pastel yeşil vurgu ve ince sıcak
- * gri-kahve çizgiler (onarıcı bakım kremi ambalajındaki gibi).
- */
-export const lightColors = {
-  bg: '#F6F6F3',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F9F9F6',
-  primary: '#3C7A36',
-  primarySoft: '#E3F1DC',
-  /** Ana renk zemin üzerindeki yazı/simge */
-  onPrimary: '#FFFFFF',
-  /** Ambalajdaki "Centella asiatica" yeşili / logonun arkasındaki ışıltı */
-  accent: '#7FBF6E',
-  accentSoft: '#EEF6EA',
-  /** Logonun arkasındaki pastel yeşil ışıltı */
-  glow: '#D6ECCB',
-  /** Ambalajdaki tablo çizgileri */
-  line: '#6E655C',
-  text: '#1B1B1B',
-  textMuted: '#6B675F',
-  border: '#DCD8D1',
-  danger: '#B3261E',
-  /** Açık kırmızı zemin üzerindeki koyu kırmızı yazı */
-  dangerStrong: '#8F2D24',
-  dangerSoft: '#FBEAE8',
-  dangerBorder: '#F0C9C4',
-  success: '#3C7A36',
-  successSoft: '#E9F5EC',
-  successBorder: '#B7D6BE',
-  warning: '#8A5A18',
-  warningSoft: '#F7EBD8',
-  warningBorder: '#E7D8B8',
-  info: '#1F4E79',
-  infoSoft: '#E1ECF7',
-  /** Kapalı anahtar topuzu */
-  switchThumb: '#F4F4F5',
-  /** Kart üstündeki yarı saydam beyaz düğme zemini */
-  frost: 'rgba(255,255,255,0.7)',
-  /** Alttan açılan pencerelerin arkasındaki karartma */
-  overlay: 'rgba(28,25,23,0.46)',
-  white: '#FFFFFF',
-};
-
-export type Palette = typeof lightColors;
-
-/**
- * Gece modu: aynı ambalaj dili koyu zeminde; yeşil, koyu zeminde okunacak
- * kadar açılır ve üzerindeki yazı koyulaşır.
- */
-export const darkColors: Palette = {
-  bg: '#111311',
-  surface: '#1A1D1A',
-  surfaceAlt: '#202420',
-  primary: '#8CCB7C',
-  primarySoft: '#243824',
-  onPrimary: '#0F1A0D',
-  accent: '#6FAE60',
-  accentSoft: '#1D2A1C',
-  glow: '#29402A',
-  line: '#8F877D',
-  text: '#ECEBE6',
-  textMuted: '#A7A298',
-  border: '#30352F',
-  danger: '#F2867C',
-  dangerStrong: '#F4A49B',
-  dangerSoft: '#3A1F1C',
-  dangerBorder: '#6B332D',
-  success: '#8CCB7C',
-  successSoft: '#1C2E20',
-  successBorder: '#355C3C',
-  warning: '#E3B56A',
-  warningSoft: '#3A2E1A',
-  warningBorder: '#5C4A2A',
-  info: '#9CC3EA',
-  infoSoft: '#1C2A3A',
-  switchThumb: '#C9C7C1',
-  frost: 'rgba(255,255,255,0.08)',
-  overlay: 'rgba(0,0,0,0.62)',
-  white: '#FFFFFF',
-};
+export { darkColors, lightColors, type Palette };
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ColorScheme = 'light' | 'dark';

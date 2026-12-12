@@ -8,7 +8,8 @@ import { useI18n } from '../i18n';
 import { fonts, makeStyles, radius, spacing, useColors } from '../theme';
 import { Button } from '../components/ui';
 import { ProgressRing } from '../components/ProgressRing';
-import { getDailyQuest, getStats, getSurahs, type DailyQuest, type Settings, type SurahRow } from '../db';
+import { ProgressSummary } from '../components/ProgressSummary';
+import { getDailyQuest, getStats, getSurahs, type DailyQuest, type Settings, type Stats, type SurahRow } from '../db';
 import { dayStepHref, dayStepsFor, nextDayStep, type DayStep } from '../day-flow';
 import { surahTitle } from '../labels';
 
@@ -38,17 +39,17 @@ export function TodayScreen({ settings, onNavigate, onOpenReading }: Props) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [quest, setQuest] = useState<DailyQuest | null>(null);
-  const [streak, setStreak] = useState(0);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [surah, setSurah] = useState<SurahRow | null>(null);
 
   const load = useCallback(async () => {
-    const [nextQuest, stats, surahs] = await Promise.all([
+    const [nextQuest, nextStats, surahs] = await Promise.all([
       getDailyQuest(db, settings),
       getStats(db, settings.dailyNew, settings.stage, new Date(), settings.lang),
       getSurahs(db),
     ]);
     setQuest(nextQuest);
-    setStreak(stats.streak);
+    setStats(nextStats);
     setSurah(surahs.find((s) => s.number === settings.lastSurah) ?? surahs[0] ?? null);
   }, [db, settings]);
 
@@ -61,6 +62,7 @@ export function TodayScreen({ settings, onNavigate, onOpenReading }: Props) {
     }, [load]),
   );
 
+  const streak = stats?.streak ?? 0;
   const steps = quest ? dayStepsFor(quest) : [];
   const doneSteps = steps.filter((s) => s.done).length;
   const next = quest ? nextDayStep(quest) : 'review';
@@ -151,6 +153,8 @@ export function TodayScreen({ settings, onNavigate, onOpenReading }: Props) {
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </Pressable>
         ) : null}
+
+        {stats ? <ProgressSummary stats={stats} /> : null}
       </ScrollView>
     </SafeAreaView>
   );

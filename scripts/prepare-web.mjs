@@ -70,12 +70,12 @@ const guard = `
           box.id = 'ayetanla-boot-fallback';
           box.setAttribute(
             'style',
-            'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#F6F6F3;color:#1B1B1B;font-family:ui-monospace,Menlo,Consolas,monospace',
+            'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#F5F8FF;color:#14213D;font-family:system-ui,-apple-system,Segoe UI,sans-serif',
           );
           box.innerHTML =
             '<div style="font-size:20px;font-weight:800">Ayetanla yüklenemedi</div>' +
-            '<div style="font-size:13px;color:#57534E;max-width:320px">İnternet bağlantınızı kontrol edip tekrar deneyin. Sorun sürerse tarayıcıyı kapatıp yeniden açın.</div>' +
-            '<button id="ayetanla-boot-retry" style="margin-top:8px;padding:12px 24px;border:0;border-radius:12px;background:#3C7A36;color:#fff;font-weight:700;font-size:14px">Yenile</button>';
+            '<div style="font-size:13px;color:#566381;max-width:320px">İnternet bağlantınızı kontrol edip tekrar deneyin. Sorun sürerse tarayıcıyı kapatıp yeniden açın.</div>' +
+            '<button id="ayetanla-boot-retry" style="margin-top:8px;padding:12px 24px;border:0;border-radius:12px;background:#2563EB;color:#fff;font-weight:700;font-size:14px">Yenile</button>';
           document.body.appendChild(box);
           var button = document.getElementById('ayetanla-boot-retry');
           if (button) button.onclick = function () { location.reload(); };
@@ -90,20 +90,20 @@ const guard = `
     </script>`;
 
 const webPolish = `
-    <meta name="theme-color" content="#F6F6F3" />
+    <meta name="theme-color" content="#F5F8FF" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <style id="ayetanla-web-polish">
       html,
       body {
-        background-color: #F6F6F3;
+        background-color: #F5F8FF;
         height: 100%;
         height: 100dvh;
         overscroll-behavior: none;
         -webkit-tap-highlight-color: transparent;
       }
       #root {
-        background-color: #F6F6F3;
+        background-color: #F5F8FF;
         height: 100%;
         height: 100dvh;
         padding-top: env(safe-area-inset-top);
@@ -118,7 +118,7 @@ const webPolish = `
       html.ayetanla-dark,
       html.ayetanla-dark body,
       html.ayetanla-dark #root {
-        background-color: #111311;
+        background-color: #0E1526;
         color-scheme: dark;
       }
     </style>

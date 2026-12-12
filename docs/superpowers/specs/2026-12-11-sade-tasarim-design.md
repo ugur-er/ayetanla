@@ -63,7 +63,7 @@ Yazı tipi: Inter, Nunito ve DM Sans taslakta karşılaştırıldı; **Inter se�
 ### 1. Görsel dil
 
 - Gövde yazı tipi **Inter** (400, 500, 600, 700, 800; italik okunuş için Inter italik varsa o, yoksa 400 + `fontStyle: 'italic'`). `fonts` belirteçleri (`regular`, `medium`, `semibold`, `bold`, `italic`, `boldItalic`) Inter'e çevrilir; `display` (Montserrat ExtraBold) logo ve büyük başlıklarda kalır. IBM Plex Mono paketi kullanılmaz hâle gelince kaldırılır.
-- Renk paleti aynı (gündüz/gece, yeşil ana renk).
+- Renk paleti: **mavi + sıcak sarı, çok açık mavi zemin** (12 Aralık 2026'da üç aday arasından seçildi; önce turkuaz + altın denendi, sonra maviye dönüldü). Doğru cevap yeşil, yanlış kırmızı. Renkler `src/palette.ts` içinde; yazı/zemin kontrastı en az 4,5 (`tests/palette.test.mjs`). Simge ve mağaza grafiği aynı renklerle `scripts/render-icons.swift` ile üretilir.
 - Boşluk ve köşeler büyür: kart köşeleri ~18–22, ekran kenar boşluğu ~20, bölümler arası boşluk artar; kartlarda ince kenarlık yerine yüzey rengi farkı tercih edilir.
 - Yazı boyları: ekran başlığı büyük ve tek; ikincil metin tek satır, soluk renk.
 - Ayrıntı ölçüler kurucuya bırakılmıştır; ölçüt taslaklardaki görünüm.
